@@ -1,330 +1,17 @@
 import type { AslGlossToken, AslPlan } from '../types/signai';
+import {
+  ALPHABET_ANIMATIONS,
+  IDLE_POSE,
+  VOCAB_ANIMATIONS,
+  type FingerJoints,
+  type FullAvatarPose,
+  type HandJointPose,
+  type SignKeyframeStep,
+  type ThumbJoints,
+  type Vec3Tuple,
+} from './aslPoses';
 
-export type Vec3Tuple = [number, number, number];
-export type FingerTuple = [number, number, number, number]; // [index, middle, ring, pinky] curl 0..1
-
-export interface AvatarPose {
-  headRot: Vec3Tuple;
-  browOffset: number; // + raised (YN question), - furrowed (WH question)
-  smile: number;
-  rShoulderRot: Vec3Tuple;
-  rElbowRot: Vec3Tuple;
-  rWristRot: Vec3Tuple;
-  rFingers: FingerTuple;
-  lShoulderRot: Vec3Tuple;
-  lElbowRot: Vec3Tuple;
-  lWristRot: Vec3Tuple;
-  lFingers: FingerTuple;
-}
-
-const OPEN_HAND: FingerTuple = [0.02, 0.02, 0.02, 0.02];
-const RELAXED_HAND: FingerTuple = [0.25, 0.25, 0.25, 0.25];
-const FIST_HAND: FingerTuple = [0.95, 0.95, 0.95, 0.95];
-const POINT_HAND: FingerTuple = [0.04, 0.95, 0.95, 0.95];
-
-export const IDLE_POSE: AvatarPose = {
-  headRot: [0, 0, 0],
-  browOffset: 0,
-  smile: 0.25,
-  rShoulderRot: [0.18, 0, -0.22],
-  rElbowRot: [-0.45, 0, 0],
-  rWristRot: [0, 0, 0],
-  rFingers: RELAXED_HAND,
-  lShoulderRot: [0.18, 0, 0.22],
-  lElbowRot: [-0.45, 0, 0],
-  lWristRot: [0, 0, 0],
-  lFingers: RELAXED_HAND,
-};
-
-interface SignKeyframePair {
-  peak: Partial<AvatarPose>;
-  end?: Partial<AvatarPose>;
-}
-
-const SIGN_POSES: Record<string, SignKeyframePair> = {
-  HELLO: {
-    peak: {
-      headRot: [0, -0.05, 0.04],
-      smile: 0.65,
-      rShoulderRot: [-0.95, 0.2, -0.65],
-      rElbowRot: [-1.45, 0, -0.25],
-      rWristRot: [0, 0, 0.2],
-      rFingers: OPEN_HAND,
-    },
-    end: {
-      headRot: [0, 0, 0],
-      smile: 0.5,
-      rShoulderRot: [-0.85, 0.35, -0.85],
-      rElbowRot: [-0.95, 0, -0.35],
-      rWristRot: [0, 0, 0.35],
-      rFingers: OPEN_HAND,
-    },
-  },
-  THANK_YOU: {
-    peak: {
-      smile: 0.6,
-      rShoulderRot: [-0.85, 0.15, -0.2],
-      rElbowRot: [-1.75, 0, 0.2],
-      rWristRot: [0.25, 0, 0],
-      rFingers: OPEN_HAND,
-    },
-    end: {
-      smile: 0.5,
-      rShoulderRot: [-0.55, 0.05, -0.15],
-      rElbowRot: [-0.65, 0, 0.1],
-      rWristRot: [0.45, 0, 0],
-      rFingers: OPEN_HAND,
-    },
-  },
-  PLEASE: {
-    peak: {
-      smile: 0.45,
-      rShoulderRot: [-0.55, 0.45, -0.12],
-      rElbowRot: [-1.5, 0, 0.45],
-      rWristRot: [0.1, 0.2, 0],
-      rFingers: OPEN_HAND,
-    },
-    end: {
-      rShoulderRot: [-0.45, 0.55, -0.05],
-      rElbowRot: [-1.35, 0, 0.55],
-      rFingers: OPEN_HAND,
-    },
-  },
-  YES: {
-    peak: {
-      headRot: [0.15, 0, 0],
-      smile: 0.45,
-      rShoulderRot: [-0.7, 0.1, -0.25],
-      rElbowRot: [-1.2, 0, 0],
-      rWristRot: [0.35, 0, 0],
-      rFingers: FIST_HAND,
-    },
-    end: {
-      headRot: [-0.04, 0, 0],
-      rShoulderRot: [-0.7, 0.1, -0.25],
-      rElbowRot: [-1.2, 0, 0],
-      rWristRot: [-0.35, 0, 0],
-      rFingers: FIST_HAND,
-    },
-  },
-  NO: {
-    peak: {
-      headRot: [0, 0.22, 0],
-      smile: 0.05,
-      rShoulderRot: [-0.75, 0.15, -0.3],
-      rElbowRot: [-1.1, 0, 0],
-      rWristRot: [0.1, 0, -0.15],
-      rFingers: [0.3, 0.3, 0.95, 0.95],
-    },
-    end: {
-      headRot: [0, -0.22, 0],
-      rShoulderRot: [-0.75, 0.15, -0.3],
-      rElbowRot: [-1.1, 0, 0],
-      rWristRot: [0.1, 0, -0.15],
-      rFingers: [0.6, 0.6, 0.95, 0.95],
-    },
-  },
-  HELP: {
-    peak: {
-      rShoulderRot: [-0.55, 0.25, -0.15],
-      rElbowRot: [-1.25, 0, 0.25],
-      rFingers: FIST_HAND,
-      lShoulderRot: [-0.55, -0.25, 0.15],
-      lElbowRot: [-1.25, 0, -0.25],
-      lFingers: OPEN_HAND,
-    },
-    end: {
-      rShoulderRot: [-0.85, 0.25, -0.15],
-      rElbowRot: [-1.25, 0, 0.25],
-      rFingers: FIST_HAND,
-      lShoulderRot: [-0.85, -0.25, 0.15],
-      lElbowRot: [-1.25, 0, -0.25],
-      lFingers: OPEN_HAND,
-    },
-  },
-  SORRY: {
-    peak: {
-      headRot: [0.08, 0, 0.06],
-      smile: 0.1,
-      rShoulderRot: [-0.55, 0.45, -0.12],
-      rElbowRot: [-1.5, 0, 0.45],
-      rFingers: FIST_HAND,
-    },
-    end: {
-      headRot: [0.08, 0, -0.04],
-      rShoulderRot: [-0.45, 0.55, -0.05],
-      rElbowRot: [-1.35, 0, 0.55],
-      rFingers: FIST_HAND,
-    },
-  },
-  GOOD: {
-    peak: {
-      smile: 0.6,
-      rShoulderRot: [-0.85, 0.15, -0.2],
-      rElbowRot: [-1.75, 0, 0.2],
-      rFingers: OPEN_HAND,
-      lShoulderRot: [-0.55, -0.25, 0.15],
-      lElbowRot: [-1.15, 0, -0.2],
-      lFingers: OPEN_HAND,
-    },
-    end: {
-      smile: 0.55,
-      rShoulderRot: [-0.55, 0.15, -0.15],
-      rElbowRot: [-1.0, 0, 0.25],
-      rFingers: OPEN_HAND,
-      lShoulderRot: [-0.55, -0.25, 0.15],
-      lElbowRot: [-1.15, 0, -0.2],
-      lFingers: OPEN_HAND,
-    },
-  },
-  LEARN: {
-    peak: {
-      rShoulderRot: [-0.5, 0.2, -0.2],
-      rElbowRot: [-1.15, 0, 0.15],
-      rFingers: OPEN_HAND,
-      lShoulderRot: [-0.5, -0.2, 0.2],
-      lElbowRot: [-1.15, 0, -0.2],
-      lFingers: OPEN_HAND,
-    },
-    end: {
-      rShoulderRot: [-1.05, 0.2, -0.25],
-      rElbowRot: [-1.65, 0, 0.2],
-      rFingers: [0.65, 0.65, 0.65, 0.65],
-      lShoulderRot: [-0.5, -0.2, 0.2],
-      lElbowRot: [-1.15, 0, -0.2],
-      lFingers: OPEN_HAND,
-    },
-  },
-  SIGN: {
-    peak: {
-      rShoulderRot: [-0.7, 0.15, -0.25],
-      rElbowRot: [-1.2, 0, 0.1],
-      rFingers: POINT_HAND,
-      lShoulderRot: [-0.7, -0.15, 0.25],
-      lElbowRot: [-1.2, 0, -0.1],
-      lFingers: POINT_HAND,
-    },
-    end: {
-      rShoulderRot: [-0.85, 0.2, -0.2],
-      rElbowRot: [-1.0, 0, 0.15],
-      rFingers: POINT_HAND,
-      lShoulderRot: [-0.55, -0.2, 0.2],
-      lElbowRot: [-1.35, 0, -0.15],
-      lFingers: POINT_HAND,
-    },
-  },
-  WHAT: {
-    peak: {
-      browOffset: -0.03,
-      headRot: [0.08, 0, 0.06],
-      rShoulderRot: [-0.5, 0, -0.5],
-      rElbowRot: [-1.15, 0, 0],
-      rWristRot: [0, 0.5, 0],
-      rFingers: OPEN_HAND,
-      lShoulderRot: [-0.5, 0, 0.5],
-      lElbowRot: [-1.15, 0, 0],
-      lWristRot: [0, -0.5, 0],
-      lFingers: OPEN_HAND,
-    },
-  },
-  HOW: {
-    peak: {
-      browOffset: -0.03,
-      headRot: [0.08, 0, 0],
-      rShoulderRot: [-0.6, 0.2, -0.2],
-      rElbowRot: [-1.3, 0, 0.2],
-      rFingers: [0.45, 0.45, 0.45, 0.45],
-      lShoulderRot: [-0.6, -0.2, 0.2],
-      lElbowRot: [-1.3, 0, -0.2],
-      lFingers: [0.45, 0.45, 0.45, 0.45],
-    },
-    end: {
-      browOffset: -0.03,
-      rShoulderRot: [-0.55, 0.1, -0.35],
-      rElbowRot: [-1.05, 0, 0],
-      rFingers: OPEN_HAND,
-      lShoulderRot: [-0.55, -0.1, 0.35],
-      lElbowRot: [-1.05, 0, 0],
-      lFingers: OPEN_HAND,
-    },
-  },
-  WHERE: {
-    peak: {
-      browOffset: -0.03,
-      rShoulderRot: [-0.85, 0.1, -0.45],
-      rElbowRot: [-1.25, 0, 0.15],
-      rFingers: POINT_HAND,
-    },
-    end: {
-      browOffset: -0.03,
-      rShoulderRot: [-0.85, 0.1, -0.65],
-      rElbowRot: [-1.25, 0, -0.15],
-      rFingers: POINT_HAND,
-    },
-  },
-  YOU: {
-    peak: {
-      rShoulderRot: [-0.75, 0.05, -0.1],
-      rElbowRot: [-0.65, 0, 0],
-      rFingers: POINT_HAND,
-    },
-  },
-  ME: {
-    peak: {
-      rShoulderRot: [-0.6, 0.35, -0.1],
-      rElbowRot: [-1.65, 0, 0.4],
-      rFingers: POINT_HAND,
-    },
-  },
-  NMM_WH_Q: {
-    peak: {
-      browOffset: -0.035,
-      headRot: [0.1, 0, 0.08],
-    },
-  },
-  NMM_YN_Q: {
-    peak: {
-      browOffset: 0.035,
-      headRot: [0.12, 0, 0],
-    },
-  },
-};
-
-const FINGERSPELL_HANDSHAPES: Record<string, FingerTuple> = {
-  A: [0.95, 0.95, 0.95, 0.95],
-  B: [0.02, 0.02, 0.02, 0.02],
-  C: [0.45, 0.45, 0.45, 0.45],
-  D: [0.02, 0.95, 0.95, 0.95],
-  E: [0.75, 0.75, 0.75, 0.75],
-  F: [0.65, 0.02, 0.02, 0.02],
-  G: [0.05, 0.95, 0.95, 0.95],
-  H: [0.05, 0.05, 0.95, 0.95],
-  I: [0.95, 0.95, 0.95, 0.02],
-  J: [0.95, 0.95, 0.95, 0.02],
-  K: [0.02, 0.15, 0.95, 0.95],
-  L: [0.02, 0.95, 0.95, 0.95],
-  M: [0.85, 0.85, 0.85, 0.95],
-  N: [0.85, 0.85, 0.95, 0.95],
-  O: [0.55, 0.55, 0.55, 0.55],
-  P: [0.05, 0.25, 0.95, 0.95],
-  Q: [0.1, 0.95, 0.95, 0.95],
-  R: [0.04, 0.08, 0.95, 0.95],
-  S: [0.98, 0.98, 0.98, 0.98],
-  T: [0.7, 0.95, 0.95, 0.95],
-  U: [0.02, 0.02, 0.95, 0.95],
-  V: [0.02, 0.02, 0.95, 0.95],
-  W: [0.02, 0.02, 0.02, 0.95],
-  X: [0.45, 0.95, 0.95, 0.95],
-  Y: [0.95, 0.95, 0.95, 0.02],
-  Z: [0.02, 0.95, 0.95, 0.95],
-};
-
-function mergePose(partial?: Partial<AvatarPose>): AvatarPose {
-  return {
-    ...IDLE_POSE,
-    ...partial,
-  };
-}
+export { IDLE_POSE, type FullAvatarPose } from './aslPoses';
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -334,13 +21,22 @@ function lerpVec3(a: Vec3Tuple, b: Vec3Tuple, t: number): Vec3Tuple {
   return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 }
 
-function lerpFingers(a: FingerTuple, b: FingerTuple, t: number): FingerTuple {
-  return [
-    lerp(a[0], b[0], t),
-    lerp(a[1], b[1], t),
-    lerp(a[2], b[2], t),
-    lerp(a[3], b[3], t),
-  ];
+function lerpTuple4(a: FingerJoints, b: FingerJoints, t: number): FingerJoints {
+  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(a[3], b[3], t)];
+}
+
+function lerpTuple3(a: ThumbJoints, b: ThumbJoints, t: number): ThumbJoints {
+  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+}
+
+function lerpHand(a: HandJointPose, b: HandJointPose, t: number): HandJointPose {
+  return {
+    thumb: lerpTuple3(a.thumb, b.thumb, t),
+    index: lerpTuple4(a.index, b.index, t),
+    middle: lerpTuple4(a.middle, b.middle, t),
+    ring: lerpTuple4(a.ring, b.ring, t),
+    pinky: lerpTuple4(a.pinky, b.pinky, t),
+  };
 }
 
 function smoothstep(t: number): number {
@@ -348,35 +44,79 @@ function smoothstep(t: number): number {
   return clamped * clamped * (3 - 2 * clamped);
 }
 
-export function lerpPose(a: AvatarPose, b: AvatarPose, alpha: number): AvatarPose {
-  const t = smoothstep(alpha);
+export function mergePose(partial?: Partial<FullAvatarPose>): FullAvatarPose {
   return {
-    headRot: lerpVec3(a.headRot, b.headRot, t),
-    browOffset: lerp(a.browOffset, b.browOffset, t),
-    smile: lerp(a.smile, b.smile, t),
-    rShoulderRot: lerpVec3(a.rShoulderRot, b.rShoulderRot, t),
-    rElbowRot: lerpVec3(a.rElbowRot, b.rElbowRot, t),
-    rWristRot: lerpVec3(a.rWristRot, b.rWristRot, t),
-    rFingers: lerpFingers(a.rFingers, b.rFingers, t),
-    lShoulderRot: lerpVec3(a.lShoulderRot, b.lShoulderRot, t),
-    lElbowRot: lerpVec3(a.lElbowRot, b.lElbowRot, t),
-    lWristRot: lerpVec3(a.lWristRot, b.lWristRot, t),
-    lFingers: lerpFingers(a.lFingers, b.lFingers, t),
+    ...IDLE_POSE,
+    ...partial,
   };
 }
 
-function buildFingerspellPose(letter: string, letterIndex: number): AvatarPose {
-  const shape = FINGERSPELL_HANDSHAPES[letter.toUpperCase()] ?? RELAXED_HAND;
-  return mergePose({
-    rShoulderRot: [-0.72, 0.08, -0.34 - (letterIndex % 2) * 0.03],
-    rElbowRot: [-1.35, 0, 0.06],
-    rWristRot: [0.05, 0, 0],
-    rFingers: shape,
-  });
+export function lerpPose(a: FullAvatarPose, b: FullAvatarPose, alpha: number): FullAvatarPose {
+  const t = smoothstep(alpha);
+  return {
+    chestPosY: lerp(a.chestPosY, b.chestPosY, t),
+    headRot: lerpVec3(a.headRot, b.headRot, t),
+    browOffset: lerp(a.browOffset, b.browOffset, t),
+    browTilt: lerp(a.browTilt, b.browTilt, t),
+    smile: lerp(a.smile, b.smile, t),
+    rShoulderRot: lerpVec3(a.rShoulderRot, b.rShoulderRot, t),
+    rUpperArmRot: lerpVec3(a.rUpperArmRot, b.rUpperArmRot, t),
+    rForearmRot: lerpVec3(a.rForearmRot, b.rForearmRot, t),
+    rHandRot: lerpVec3(a.rHandRot, b.rHandRot, t),
+    rHand: lerpHand(a.rHand, b.rHand, t),
+    lShoulderRot: lerpVec3(a.lShoulderRot, b.lShoulderRot, t),
+    lUpperArmRot: lerpVec3(a.lUpperArmRot, b.lUpperArmRot, t),
+    lForearmRot: lerpVec3(a.lForearmRot, b.lForearmRot, t),
+    lHandRot: lerpVec3(a.lHandRot, b.lHandRot, t),
+    lHand: lerpHand(a.lHand, b.lHand, t),
+  };
+}
+
+function evaluateSteps(
+  steps: SignKeyframeStep[],
+  localT: number,
+  entryPose: FullAvatarPose,
+  exitPose: FullAvatarPose,
+): FullAvatarPose {
+  if (steps.length === 0) {
+    return lerpPose(entryPose, exitPose, localT);
+  }
+
+  const timeline: Array<{ at: number; pose: FullAvatarPose }> = [
+    { at: 0, pose: entryPose },
+    ...steps.map((s) => ({ at: s.at, pose: mergePose(s.pose) })),
+    { at: 1, pose: exitPose },
+  ];
+
+  for (let i = 0; i < timeline.length - 1; i++) {
+    const curr = timeline[i];
+    const next = timeline[i + 1];
+    if (localT <= next.at) {
+      const span = Math.max(1e-4, next.at - curr.at);
+      return lerpPose(curr.pose, next.pose, (localT - curr.at) / span);
+    }
+  }
+  return exitPose;
+}
+
+function getTokenHoldPose(token: AslGlossToken): FullAvatarPose {
+  if (token.kind === 'fingerspell' || token.id.startsWith('FS:')) {
+    const letters = token.id.replace(/^FS:/, '').replace(/[^A-Za-z]/g, '').toUpperCase() || 'A';
+    const last = letters[letters.length - 1];
+    const steps = ALPHABET_ANIMATIONS[last];
+    return steps?.length ? mergePose(steps[steps.length - 1].pose) : IDLE_POSE;
+  }
+  if (token.id.startsWith('LETTER_')) {
+    const letter = token.id.replace('LETTER_', '').toUpperCase();
+    const steps = ALPHABET_ANIMATIONS[letter];
+    return steps?.length ? mergePose(steps[steps.length - 1].pose) : IDLE_POSE;
+  }
+  const steps = VOCAB_ANIMATIONS[token.id] ?? ALPHABET_ANIMATIONS[token.id];
+  return steps?.length ? mergePose(steps[steps.length - 1].pose) : IDLE_POSE;
 }
 
 export interface TimelineSample {
-  pose: AvatarPose;
+  pose: FullAvatarPose;
   activeIndex: number;
   activeToken: AslGlossToken | null;
   activeSubLabel: string | null;
@@ -384,7 +124,7 @@ export interface TimelineSample {
 }
 
 /**
- * Evaluates the blended avatar pose and active gloss caption for a given elapsed time.
+ * Evaluates natural co-articulated ASL animation across a gloss sequence.
  */
 export function sampleGlossTimeline(
   glosses: AslGlossToken[],
@@ -405,21 +145,35 @@ export function sampleGlossTimeline(
     const token = glosses[i];
     const dur = Math.max(token.durationMs || 850, 300);
     if (elapsedMs <= cursor + dur) {
-      const localMs = elapsedMs - cursor;
-      const localT = localMs / dur;
+      const localT = Math.max(0, Math.min(1, (elapsedMs - cursor) / dur));
+      const entryPose = i === 0 ? IDLE_POSE : lerpPose(getTokenHoldPose(glosses[i - 1]), IDLE_POSE, 0.35);
+      const isLast = i === glosses.length - 1;
+      const exitPose = isLast
+        ? IDLE_POSE
+        : lerpPose(getTokenHoldPose(token), getTokenHoldPose(glosses[i + 1]), 0.35);
 
       if (token.kind === 'fingerspell' || token.id.startsWith('FS:')) {
-        const word = token.id.replace(/^FS:/, '').replace(/[^A-Za-z]/g, '') || 'A';
-        const letterCount = word.length;
-        const idx = Math.min(letterCount - 1, Math.floor(localT * letterCount));
+        const word = token.id.replace(/^FS:/, '').replace(/[^A-Za-z]/g, '').toUpperCase() || 'A';
+        const count = word.length;
+        const idx = Math.min(count - 1, Math.floor(localT * count));
         const letter = word[idx];
-        const target = buildFingerspellPose(letter, idx);
-        const prev = idx > 0 ? buildFingerspellPose(word[idx - 1], idx - 1) : IDLE_POSE;
-        const segmentT = (localT * letterCount) % 1;
-        const pose =
-          localT > 0.9
-            ? lerpPose(target, IDLE_POSE, (localT - 0.9) / 0.1)
-            : lerpPose(prev, target, Math.min(1, segmentT / 0.45));
+        const segT = (localT * count) % 1;
+        const letterSteps = ALPHABET_ANIMATIONS[letter] ?? ALPHABET_ANIMATIONS.A;
+        const prevLetterPose =
+          idx > 0
+            ? mergePose(ALPHABET_ANIMATIONS[word[idx - 1]]?.[0]?.pose)
+            : entryPose;
+        const nextLetterPose =
+          idx < count - 1
+            ? mergePose(ALPHABET_ANIMATIONS[word[idx + 1]]?.[0]?.pose)
+            : exitPose;
+
+        const pose = evaluateSteps(
+          letterSteps,
+          segT,
+          lerpPose(prevLetterPose, mergePose(letterSteps[0]?.pose), 0.35),
+          lerpPose(mergePose(letterSteps[letterSteps.length - 1]?.pose), nextLetterPose, 0.35),
+        );
 
         return {
           pose,
@@ -430,18 +184,9 @@ export function sampleGlossTimeline(
         };
       }
 
-      const keyframe = SIGN_POSES[token.id];
-      const peakPose = mergePose(keyframe?.peak);
-      const endPose = mergePose(keyframe?.end ?? keyframe?.peak);
-
-      let pose: AvatarPose;
-      if (localT < 0.3) {
-        pose = lerpPose(IDLE_POSE, peakPose, localT / 0.3);
-      } else if (localT < 0.72) {
-        pose = lerpPose(peakPose, endPose, (localT - 0.3) / 0.42);
-      } else {
-        pose = lerpPose(endPose, IDLE_POSE, (localT - 0.72) / 0.28);
-      }
+      const rawId = token.id.startsWith('LETTER_') ? token.id.replace('LETTER_', '') : token.id;
+      const steps = VOCAB_ANIMATIONS[rawId] ?? ALPHABET_ANIMATIONS[rawId] ?? [];
+      const pose = evaluateSteps(steps, localT, entryPose, exitPose);
 
       return {
         pose,
@@ -465,7 +210,7 @@ export function sampleGlossTimeline(
 
 export function summarizeAslPlan(plan?: AslPlan): string {
   if (!plan) {
-    return 'Send a message to see validated starter ASL sign playback.';
+    return 'Send a message or try a quick ASL preview below.';
   }
   if (plan.coverage === 'none' || plan.glosses.length === 0) {
     return plan.note || 'Sign output unavailable for this message — showing English text.';

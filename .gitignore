@@ -15,11 +15,16 @@ frontend/dist/
 frontend/dist-ssr/
 frontend/*.local
 frontend/public/mediapipe/wasm/
+frontend/public/models/*.task
 
 # Backend (Python)
 backend/venv/
 backend/.venv/
 backend/__pycache__/
+backend/data/
+*.db
+*.sqlite
+*.sqlite3
 **/__pycache__/
 *.py[cod]
 *$py.class

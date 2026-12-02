@@ -3,6 +3,7 @@ import type { HandLandmarkPoint } from './handTracking';
 import {
   classifyLandmarks,
   DraftAssembler,
+  DynamicLetterTracker,
   normalizeLandmarks,
 } from './recognition';
 
@@ -79,6 +80,21 @@ describe('classifyLandmarks', () => {
     const iHand = makeBaseHand();
     extendFinger(iHand, 17, -0.5);
     expect(classifyLandmarks(iHand, 'letter').token).toBe('I');
+
+    const kHand = makeBaseHand();
+    extendFinger(kHand, 5, 0.35);
+    extendFinger(kHand, 9, -0.05);
+    kHand[4] = { x: 0.0, y: -1.1, z: 0 };
+    expect(classifyLandmarks(kHand, 'letter').token).toBe('K');
+
+    const rHand = makeBaseHand();
+    extendFinger(rHand, 5, -0.1);
+    extendFinger(rHand, 9, 0.15);
+    expect(classifyLandmarks(rHand, 'letter').token).toBe('R');
+
+    const sHand = makeBaseHand();
+    sHand[4] = { x: 0.0, y: -0.75, z: -0.1 };
+    expect(classifyLandmarks(sHand, 'letter').token).toBe('S');
   });
 
   it('recognizes HELLO in word mode', () => {
@@ -97,7 +113,14 @@ describe('classifyLandmarks', () => {
 describe('DraftAssembler', () => {
   it('commits only after hold duration and respects repeat cooldown', () => {
     const assembler = new DraftAssembler(500, 1200);
-    const pred = { token: 'L', confidence: 0.9, mode: 'letter' as const, isUncertain: false };
+    const pred = {
+      token: 'L',
+      confidence: 0.9,
+      mode: 'letter' as const,
+      isUncertain: false,
+      hands: 'Right' as const,
+      source: 'geometric-baseline' as const,
+    };
 
     expect(assembler.push(pred, 100)).toBeNull();
     expect(assembler.push(pred, 400)).toBeNull();
@@ -106,5 +129,56 @@ describe('DraftAssembler', () => {
     expect(assembler.push(pred, 900)).toBeNull();
     // After cooldown expires, intentional repeat commits
     expect(assembler.push(pred, 1950)).toBe('L');
+  });
+});
+
+describe('DynamicLetterTracker', () => {
+  it('detects dynamic J from descending + hooking pinky trajectory', () => {
+    const tracker = new DynamicLetterTracker(1200);
+    const iHand = makeBaseHand();
+    extendFinger(iHand, 17, -0.5);
+    const base = classifyLandmarks(iHand, 'letter');
+    expect(base.token).toBe('I');
+
+    const path = [
+      { x: 0.5, y: 0.3 },
+      { x: 0.5, y: 0.34 },
+      { x: 0.5, y: 0.39 },
+      { x: 0.49, y: 0.42 },
+      { x: 0.45, y: 0.42 },
+      { x: 0.42, y: 0.4 },
+    ];
+    let result = base;
+    path.forEach((pt, idx) => {
+      const frame = iHand.map((p) => ({ ...p }));
+      frame[20] = { x: pt.x, y: pt.y, z: 0 };
+      result = tracker.push(frame, base, 100 + idx * 120);
+    });
+    expect(result.token).toBe('J');
+  });
+
+  it('detects dynamic Z from zig-zag index trajectory', () => {
+    const tracker = new DynamicLetterTracker(1200);
+    const dHand = makeBaseHand();
+    extendFinger(dHand, 5, 0.3);
+    dHand[4] = { x: 0.0, y: -0.6, z: 0 };
+    const base = classifyLandmarks(dHand, 'letter');
+    expect(base.token).toBe('D');
+
+    const path = [
+      { x: 0.4, y: 0.3 },
+      { x: 0.52, y: 0.3 },
+      { x: 0.45, y: 0.36 },
+      { x: 0.39, y: 0.41 },
+      { x: 0.46, y: 0.41 },
+      { x: 0.53, y: 0.41 },
+    ];
+    let result = base;
+    path.forEach((pt, idx) => {
+      const frame = dHand.map((p) => ({ ...p }));
+      frame[8] = { x: pt.x, y: pt.y, z: 0 };
+      result = tracker.push(frame, base, 100 + idx * 120);
+    });
+    expect(result.token).toBe('Z');
   });
 });

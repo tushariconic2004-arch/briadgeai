@@ -260,7 +260,9 @@ bridgeai/ (SignAI)
 │
 ├── frontend/
 │   ├── public/
-│   │   └── models/                  # Exported avatar.glb + sign manifest JSON
+│   │   └── models/                  # Exported signai_avatar.glb + sign manifest JSON
+│   ├── scripts/
+│   │   └── copy-mediapipe-wasm.mjs  # Copies MediaPipe WASM assets on npm install
 │   └── src/
 │       ├── components/
 │       │   ├── Navbar.tsx
@@ -281,6 +283,7 @@ bridgeai/ (SignAI)
 │       │   ├── recognition.ts
 │       │   ├── chatbot.ts
 │       │   ├── speech.ts
+│       │   ├── aslPoses.ts
 │       │   └── avatar.ts
 │       ├── types/
 │       │   └── signai.ts
@@ -310,7 +313,7 @@ bridgeai/ (SignAI)
 │   └── evaluation/
 │
 ├── avatar/
-│   ├── blender/
+│   ├── blender/                     # export_avatar_glb.mjs & blender_rig_spec.py
 │   ├── animations/
 │   └── sign_library/                # Validated sign manifests synced to frontend/public/
 │

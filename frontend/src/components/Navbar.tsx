@@ -1,4 +1,4 @@
-import { Hand, Home, MessageSquare, Settings } from 'lucide-react';
+import { BrainCircuit, Hand, Home, MessageSquare, Settings } from 'lucide-react';
 import type { AppPage } from '../types/signai';
 
 interface NavbarProps {
@@ -12,6 +12,7 @@ export function Navbar({ currentPage, onNavigate, cameraActive, highContrast }: 
   const navItems: Array<{ id: AppPage; label: string; icon: typeof Home }> = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'chat', label: 'Communication', icon: MessageSquare },
+    { id: 'training', label: 'Training Lab', icon: BrainCircuit },
     { id: 'settings', label: 'Accessibility', icon: Settings },
   ];
 
@@ -33,7 +34,7 @@ export function Navbar({ currentPage, onNavigate, cameraActive, highContrast }: 
           <span>
             <span className="block text-base font-bold leading-tight">SignAI</span>
             <span className={`block text-xs ${highContrast ? 'text-slate-300' : 'text-slate-500'}`}>
-              Two-Way ASL Assistant
+              Two-Hand AI ASL Platform
             </span>
           </span>
         </button>
@@ -50,7 +51,7 @@ export function Navbar({ currentPage, onNavigate, cameraActive, highContrast }: 
             </span>
           )}
 
-          <nav aria-label="Primary navigation" className="flex items-center gap-1">
+          <nav aria-label="Primary navigation" className="flex flex-wrap items-center gap-1">
             {navItems.map(({ id, label, icon: Icon }) => {
               const active = currentPage === id;
               return (

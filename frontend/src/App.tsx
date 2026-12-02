@@ -1,51 +1,76 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navbar } from './components/Navbar';
 import { Chat } from './pages/Chat';
 import { Home } from './pages/Home';
 import { Settings } from './pages/Settings';
-import { startWebcam, stopWebcam } from './services/camera';
-import type { AccessibilitySettings, AppPage, CameraStatus, ChatMessage } from './types/signai';
+import { TrainingDashboard } from './pages/TrainingDashboard';
+import {
+  listVideoDevices,
+  startWebcam,
+  stopWebcam,
+  type CameraDeviceOption,
+} from './services/camera';
+import type { AccessibilitySettings, AppPage, CameraStatus } from './types/signai';
 
-const SETTINGS_STORAGE_KEY = 'signai.settings.v1';
-const MESSAGES_STORAGE_KEY = 'signai.messages.v1';
+const SETTINGS_STORAGE_KEY = 'signai.settings.v3';
+const LEGACY_SETTINGS_KEY = 'signai.settings.v2';
 
 const DEFAULT_SETTINGS: AccessibilitySettings = {
   outputMode: 'combined',
   plainEnglish: false,
   highContrast: false,
   textScale: 'normal',
-  autoSpeakConfirmed: false,
+  autoSpeakConfirmed: true,
+  autoSpeakResponses: true,
+  voicePreset: 'calm',
+  ttsEngine: 'web-speech',
+  speechVolume: 75,
+  speechRate: 0.9,
+  speechPitch: 1.0,
+  voiceName: 'alloy',
+  browserVoiceURI: '',
+  responseLanguage: 'English',
   avatarSpeed: 1,
 };
 
 function loadSavedSettings(): AccessibilitySettings {
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<AccessibilitySettings>) };
+    if (raw) {
+      return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<AccessibilitySettings>) };
+    }
+    const legacyRaw = localStorage.getItem(LEGACY_SETTINGS_KEY);
+    if (legacyRaw) {
+      const legacy = JSON.parse(legacyRaw) as Partial<AccessibilitySettings>;
+      return {
+        ...DEFAULT_SETTINGS,
+        ...legacy,
+        // Ensure upgraded auto-speech & calm defaults apply cleanly once during v2 -> v3 migration
+        autoSpeakConfirmed: true,
+        voicePreset: legacy.voicePreset ?? DEFAULT_SETTINGS.voicePreset,
+        speechVolume: legacy.speechVolume ?? DEFAULT_SETTINGS.speechVolume,
+        speechPitch: legacy.speechPitch ?? DEFAULT_SETTINGS.speechPitch,
+        ttsEngine: legacy.ttsEngine ?? DEFAULT_SETTINGS.ttsEngine,
+        browserVoiceURI: legacy.browserVoiceURI ?? DEFAULT_SETTINGS.browserVoiceURI,
+      };
+    }
+    return DEFAULT_SETTINGS;
   } catch {
     return DEFAULT_SETTINGS;
-  }
-}
-
-function loadSavedMessages(): ChatMessage[] {
-  try {
-    const raw = localStorage.getItem(MESSAGES_STORAGE_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as ChatMessage[];
-  } catch {
-    return [];
   }
 }
 
 export function App() {
   const [page, setPage] = useState<AppPage>('home');
   const [settings, setSettings] = useState<AccessibilitySettings>(loadSavedSettings);
-  const [messages, setMessages] = useState<ChatMessage[]>(loadSavedMessages);
 
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>('idle');
   const [cameraError, setCameraError] = useState<string | undefined>();
+  const [cameraDevices, setCameraDevices] = useState<CameraDeviceOption[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
+
+  const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
     try {
@@ -56,41 +81,54 @@ export function App() {
   }, [settings]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify(messages));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [messages]);
-
-  useEffect(() => {
+    void listVideoDevices().then(setCameraDevices);
     return () => {
-      stopWebcam(cameraStream);
+      stopWebcam(streamRef.current);
+      streamRef.current = null;
     };
-  }, [cameraStream]);
+  }, []);
 
-  const handleStartCamera = async () => {
+  const handleStartCamera = async (overrideDeviceId?: string) => {
+    const targetDeviceId = overrideDeviceId ?? selectedDeviceId;
+    stopWebcam(streamRef.current);
+    streamRef.current = null;
+    setCameraStream(null);
     setCameraStatus('requesting');
     setCameraError(undefined);
-    const result = await startWebcam();
+
+    const result = await startWebcam(targetDeviceId || undefined);
+    streamRef.current = result.stream;
     setCameraStream(result.stream);
     setCameraStatus(result.status);
     setCameraError(result.errorMessage);
+
+    if (result.stream) {
+      const devices = await listVideoDevices();
+      setCameraDevices(devices);
+      const activeTrackId = result.stream.getVideoTracks()[0]?.getSettings().deviceId;
+      if (activeTrackId) {
+        setSelectedDeviceId(activeTrackId);
+      }
+    }
   };
 
   const handleStopCamera = () => {
-    stopWebcam(cameraStream);
+    stopWebcam(streamRef.current);
+    streamRef.current = null;
     setCameraStream(null);
     setCameraStatus('idle');
     setCameraError(undefined);
   };
 
-  const handleUpdateSettings = (patch: Partial<AccessibilitySettings>) => {
-    setSettings((prev) => ({ ...prev, ...patch }));
+  const handleSelectCameraDevice = (deviceId: string) => {
+    setSelectedDeviceId(deviceId);
+    if (cameraStatus === 'active') {
+      void handleStartCamera(deviceId);
+    }
   };
 
-  const handleAddMessages = (newMessages: ChatMessage[]) => {
-    setMessages((prev) => [...prev, ...newMessages]);
+  const handleUpdateSettings = (patch: Partial<AccessibilitySettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
   };
 
   return (
@@ -112,16 +150,26 @@ export function App() {
 
       {page === 'chat' && (
         <Chat
-          messages={messages}
-          onAddMessages={handleAddMessages}
-          onClearHistory={() => setMessages([])}
           settings={settings}
           onUpdateSettings={handleUpdateSettings}
           cameraStream={cameraStream}
           cameraStatus={cameraStatus}
           cameraError={cameraError}
+          cameraDevices={cameraDevices}
+          selectedDeviceId={selectedDeviceId}
+          onSelectDevice={handleSelectCameraDevice}
           onStartCamera={() => void handleStartCamera()}
           onStopCamera={handleStopCamera}
+        />
+      )}
+
+      {page === 'training' && (
+        <TrainingDashboard
+          cameraStream={cameraStream}
+          cameraStatus={cameraStatus}
+          onStartCamera={() => void handleStartCamera()}
+          onStopCamera={handleStopCamera}
+          highContrast={settings.highContrast}
         />
       )}
 

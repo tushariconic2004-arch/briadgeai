@@ -7,11 +7,14 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "test": "vitest run",
+    "export:avatar": "node ../avatar/blender/export_avatar_glb.mjs",
     "postinstall": "node scripts/copy-mediapipe-wasm.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.2.3",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

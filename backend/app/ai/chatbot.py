@@ -2,7 +2,7 @@
 
 import httpx
 
-from app.config import settings
+from app.config import get_openai_api_key, settings
 
 _BASE_SYSTEM_PROMPT = (
     "You are SignAI, an accessible communication and knowledge assistant for Deaf, "
@@ -82,30 +82,9 @@ async def _call_gemini(
 
 
 def _local_assistant_reply(message: str, plain_english: bool) -> str:
-    lower = message.lower()
-    if any(greet in lower for greet in ("hello", "hi", "hey")):
-        return (
-            "Hello! I am SignAI. How can I help you today?"
-            if plain_english
-            else "Hello! Welcome to SignAI. Ask me a question or try signing in Letter or Word mode."
-        )
-    if "thank" in lower:
-        return (
-            "You are welcome! Please ask if you need more help."
-            if plain_english
-            else "You're welcome! Let me know if you have another question or want to practice more signs."
-        )
-    if "help" in lower or "how" in lower or "what" in lower:
-        return (
-            "You can sign to the camera or type here. I answer in text and starter ASL signs."
-            if plain_english
-            else "You can sign using ASL Letter or Word mode, review your draft text, and send it to receive an answer in English and starter ASL signs. Configure AI_PROVIDER and AI_API_KEY in backend/.env for full generative Q&A."
-        )
-    return (
-        f'You asked: "{message}". Add an AI_API_KEY in backend/.env for full AI answers.'
-        if plain_english
-        else f'I received your confirmed message: "{message}". Local stub mode is active—set AI_PROVIDER (openai or gemini) and AI_API_KEY in backend/.env for live AI knowledge answers.'
-    )
+    from app.ai.local_model import generate_local_assistant_reply
+
+    return generate_local_assistant_reply(message=message, plain_english=plain_english)
 
 
 async def generate_reply(
@@ -118,11 +97,18 @@ async def generate_reply(
     history_items = history or []
     provider = settings.ai_provider.lower().strip()
 
-    if provider == "openai" and settings.ai_api_key:
+    if (provider == "openai" or get_openai_api_key()) and get_openai_api_key():
         try:
-            return await _call_openai_compatible(cleaned, plain_english, history_items)
+            from app.ai.openai_service import generate_assistant_response
+
+            res = await generate_assistant_response(
+                message=cleaned,
+                history=history_items,
+                plain_english=plain_english,
+            )
+            return res["reply"]
         except Exception as exc:
-            return f"AI provider error ({type(exc).__name__}). Showing fallback: {_local_assistant_reply(cleaned, plain_english)}"
+            return f"OpenAI error: {exc}"
 
     if provider == "gemini" and settings.ai_api_key:
         try:

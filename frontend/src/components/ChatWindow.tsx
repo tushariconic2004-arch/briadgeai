@@ -84,7 +84,7 @@ export function ChatWindow({
                 }`}
               >
                 <div className="mb-1 flex items-center justify-between gap-3 text-xs opacity-80">
-                  <span>{isUser ? (msg.inputSource === 'signed' ? 'You (Signed)' : 'You (Typed)') : 'SignAI'}</span>
+                  <span>{isUser ? (msg.inputSource === 'sign' ? 'You (Signed)' : msg.inputSource === 'voice' ? 'You (Voice)' : 'You (Typed)') : 'SignAI'}</span>
                   <span>{msg.timestamp}</span>
                 </div>
 

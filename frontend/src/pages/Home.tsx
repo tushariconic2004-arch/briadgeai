@@ -63,6 +63,18 @@ export function Home({ onStartChat, onNavigate, highContrast }: HomeProps) {
 
           <button
             type="button"
+            onClick={() => onNavigate('training')}
+            className={`rounded-xl border px-5 py-3 text-sm font-semibold ${
+              highContrast
+                ? 'border-slate-600 text-slate-100 hover:bg-slate-800'
+                : 'border-slate-300 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            Open Training Lab
+          </button>
+
+          <button
+            type="button"
             onClick={() => onNavigate('settings')}
             className={`rounded-xl border px-5 py-3 text-sm font-semibold ${
               highContrast

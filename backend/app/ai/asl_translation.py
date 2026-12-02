@@ -6,24 +6,33 @@ from typing import Any
 from app.services.animation_service import load_sign_library
 
 _WH_WORDS = {"what", "where", "who", "when", "why", "how"}
-_STOP_PROPER = {"I", "The", "A", "An", "It", "Yes", "No", "You", "We", "They", "Hello", "Please", "SignAI"}
+_STOP_PROPER = {
+    "I", "The", "A", "An", "It", "Yes", "No", "You", "We", "They",
+    "Hello", "Please", "SignAI", "Let", "Here", "Sure", "My", "How", "What",
+}
 
 
 def _tokenize_english(text: str) -> list[str]:
-    return re.findall(r"[a-zA-Z0-9']+", text)
+    return re.findall(r"[a-zA-Z0-9']+|[.!?]", text)
 
 
 def _extract_spell_targets(raw_words: list[str]) -> list[str]:
     """Extract explicit 'spell X' targets or short mid-sentence capitalized terms."""
     targets: list[str] = []
+    at_sentence_start = True
     for idx, word in enumerate(raw_words):
+        if word in {".", "!", "?"}:
+            at_sentence_start = True
+            continue
         clean = re.sub(r"[^a-zA-Z]", "", word)
         if not clean:
             continue
-        if idx > 0 and raw_words[idx - 1].lower() in {"spell", "fingerspell"} and 1 <= len(clean) <= 10:
+        prev = raw_words[idx - 1].lower() if idx > 0 else ""
+        if prev in {"spell", "fingerspell"} and 1 <= len(clean) <= 14:
             targets.append(clean.upper())
-        elif idx > 0 and clean[0].isupper() and clean not in _STOP_PROPER and 2 <= len(clean) <= 8:
+        elif not at_sentence_start and clean[0].isupper() and clean not in _STOP_PROPER and 2 <= len(clean) <= 10:
             targets.append(clean.upper())
+        at_sentence_start = False
     return targets[:2]
 
 
@@ -48,7 +57,7 @@ def build_asl_plan(english_text: str) -> dict[str, Any]:
         for syn in sign.get("synonyms", []):
             synonym_to_sign[str(syn).lower()] = sign
 
-    raw_words = _tokenize_english(english_text)
+    raw_words = [w for w in _tokenize_english(english_text) if w not in {".", "!", "?"}]
     if not raw_words:
         return {
             "coverage": "none",
@@ -57,7 +66,7 @@ def build_asl_plan(english_text: str) -> dict[str, Any]:
         }
 
     words = [w.lower() for w in raw_words]
-    spell_targets = set(_extract_spell_targets(raw_words))
+    spell_targets = set(_extract_spell_targets(_tokenize_english(english_text)))
     glosses: list[dict[str, Any]] = []
     matched_word_count = 0
     idx = 0

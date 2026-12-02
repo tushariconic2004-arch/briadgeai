@@ -1,6 +1,7 @@
 """Unit and API tests for SignAI FastAPI backend."""
 
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -15,9 +16,25 @@ class BackendTests(unittest.TestCase):
 
     def test_sign_library_loads(self) -> None:
         ids = get_supported_sign_ids()
+        self.assertGreaterEqual(len(ids), 30)
         self.assertIn("HELLO", ids)
         self.assertIn("THANK_YOU", ids)
         self.assertIn("HELP", ids)
+        self.assertIn("FRIEND", ids)
+
+    def test_spell_request_triggers_fingerspelling(self) -> None:
+        with patch("app.ai.chatbot.get_openai_api_key", return_value=""):
+            response = self.client.post(
+                "/api/chat",
+                json={
+                    "message": "spell Bridge",
+                    "plain_english": True,
+                    "history": [],
+                },
+            )
+        self.assertEqual(response.status_code, 200)
+        gloss_ids = [item["id"] for item in response.json()["asl_plan"]["glosses"]]
+        self.assertIn("FS:BRIDGE", gloss_ids)
 
     def test_asl_plan_matches_phrases_fingerspelling_and_question_nmm(self) -> None:
         plan = build_asl_plan("Hello Alex! Thank you, how can I help?")
@@ -36,14 +53,15 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(plan["glosses"], [])
 
     def test_chat_endpoint_returns_reply_and_plan(self) -> None:
-        response = self.client.post(
-            "/api/chat",
-            json={
-                "message": "Hello, can you help?",
-                "plain_english": True,
-                "history": [],
-            },
-        )
+        with patch("app.ai.chatbot.get_openai_api_key", return_value=""):
+            response = self.client.post(
+                "/api/chat",
+                json={
+                    "message": "Hello, can you help?",
+                    "plain_english": True,
+                    "history": [],
+                },
+            )
         self.assertEqual(response.status_code, 200)
         body = response.json()
         self.assertIn("Hello!", body["reply"])

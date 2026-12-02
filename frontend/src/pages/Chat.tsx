@@ -1,128 +1,227 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { CameraView } from '../components/CameraView';
-import { ChatWindow } from '../components/ChatWindow';
-import { MessageInput } from '../components/MessageInput';
+import { ChatInterface } from '../components/ChatInterface';
 import { RecognizedText } from '../components/RecognizedText';
-import { SignAvatar } from '../components/SignAvatar';
+import { DEFAULT_AVATAR_CUSTOMIZATION, SignAvatar } from '../components/SignAvatar';
 import { SignModeSelector } from '../components/SignModeSelector';
-import { sendChatMessage, toHistoryPayload } from '../services/chatbot';
+import { useConversation } from '../hooks/useConversation';
+import type { CameraDeviceOption } from '../services/camera';
 import type { RecognitionPrediction } from '../services/recognition';
-import { isSpeechSupported, speakText } from '../services/speech';
+import { isSpeechSupported, repeatLastSpeech, speakText } from '../services/speech';
+import {
+  formatSpokenSignText,
+  primeSpeechEngine,
+  speechController,
+  speechOptionsFromSettings,
+  VOICE_PRESETS,
+} from '../services/speechService';
 import type {
   AccessibilitySettings,
+  AslPlan,
   CameraStatus,
-  ChatMessage,
-  OutputMode,
+  CommunicationMode,
+  InputMethod,
   SignMode,
 } from '../types/signai';
 
 interface ChatProps {
-  messages: ChatMessage[];
-  onAddMessages: (newMessages: ChatMessage[]) => void;
-  onClearHistory: () => void;
   settings: AccessibilitySettings;
   onUpdateSettings: (patch: Partial<AccessibilitySettings>) => void;
   cameraStream: MediaStream | null;
   cameraStatus: CameraStatus;
   cameraError?: string;
+  cameraDevices: CameraDeviceOption[];
+  selectedDeviceId: string;
+  onSelectDevice: (deviceId: string) => void;
   onStartCamera: () => void;
   onStopCamera: () => void;
 }
 
-function nowTimeLabel(): string {
-  return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
-
 export function Chat({
-  messages,
-  onAddMessages,
-  onClearHistory,
   settings,
   onUpdateSettings,
   cameraStream,
   cameraStatus,
   cameraError,
+  cameraDevices,
+  selectedDeviceId,
+  onSelectDevice,
   onStartCamera,
   onStopCamera,
 }: ChatProps) {
-  const [signMode, setSignMode] = useState<SignMode>('letter');
+  const [commMode, setCommMode] = useState<CommunicationMode>('sign');
+  const [signMode, setSignMode] = useState<SignMode>('auto');
   const [draft, setDraft] = useState('');
+  const [historyTokens, setHistoryTokens] = useState<string[]>([]);
   const [livePrediction, setLivePrediction] = useState<RecognitionPrediction | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [autoSendSigned, setAutoSendSigned] = useState(false);
   const [showCameraPanel, setShowCameraPanel] = useState(true);
   const [isAvatarPlaying, setIsAvatarPlaying] = useState(false);
   const [playbackRunId, setPlaybackRunId] = useState(0);
+  const [previewState, setPreviewState] = useState<{ plan: AslPlan; subtitle: string } | null>(null);
+
+  const {
+    aiConfig,
+    backendOnline,
+    aiEngine,
+    setAiEngine,
+    lastUsedModel,
+    conversations,
+    activeConversationId,
+    messages,
+    streamingText,
+    isStreaming,
+    error,
+    selectConversation,
+    newChat,
+    removeConversation,
+    clearCurrentChat,
+    sendMessage,
+    stopGenerating,
+    configureOpenAiKey,
+  } = useConversation();
 
   const speechSupported = isSpeechSupported();
+  const lastSpokenWordOrDraftRef = useRef('');
+  const spokenWordCountRef = useRef(0);
 
-  const latestAssistantPlan = [...messages]
-    .reverse()
-    .find((m) => m.role === 'assistant')?.aslPlan;
+  const latestAssistantMsg = [...messages].reverse().find((m) => m.role === 'assistant');
+  const activePlan = previewState?.plan ?? latestAssistantMsg?.aslPlan;
+  const activeSubtitle = previewState?.subtitle ?? latestAssistantMsg?.text;
 
-  const handleTokenCommitted = useCallback((token: string, mode: SignMode) => {
-    setDraft((prev) => {
-      if (mode === 'letter') {
-        return prev + token;
-      }
-      const needsSpace = prev.length > 0 && !prev.endsWith(' ');
-      return prev + (needsSpace ? ' ' : '') + token.toLowerCase() + ' ';
-    });
-  }, []);
+  const handleTokenCommitted = useCallback(
+    (token: string, mode: SignMode) => {
+      setHistoryTokens((prev) => [...prev.slice(-24), token]);
+      const isCompleteWordSign = mode === 'word' || (mode === 'auto' && token.length > 1);
+      const nextDraftPreview = (() => {
+        if (!isCompleteWordSign) return draft + token;
+        const cleanWord = token.replace(/_/g, ' ').toLowerCase();
+        const needsSpace = draft.length > 0 && !draft.endsWith(' ');
+        return draft + (needsSpace ? ' ' : '') + cleanWord + ' ';
+      })();
 
-  const submitMessage = async (text: string, inputSource: 'typed' | 'signed') => {
-    const trimmed = text.trim();
-    if (!trimmed || isLoading) return;
-
-    const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
-      role: 'user',
-      text: trimmed,
-      inputSource,
-      timestamp: nowTimeLabel(),
-    };
-
-    if (settings.autoSpeakConfirmed && speechSupported) {
-      speakText(trimmed);
-    }
-
-    onAddMessages([userMsg]);
-    setIsLoading(true);
-
-    try {
-      const result = await sendChatMessage({
-        message: trimmed,
-        plainEnglish: settings.plainEnglish,
-        history: toHistoryPayload([...messages, userMsg]),
+      setDraft((prev) => {
+        if (!isCompleteWordSign) {
+          return prev + token;
+        }
+        const cleanWord = token.replace(/_/g, ' ').toLowerCase();
+        const needsSpace = prev.length > 0 && !prev.endsWith(' ');
+        return prev + (needsSpace ? ' ' : '') + cleanWord + ' ';
       });
 
-      const assistantMsg: ChatMessage = {
-        id: `assistant-${Date.now()}`,
-        role: 'assistant',
-        text: result.reply,
-        inputSource: 'typed',
-        timestamp: nowTimeLabel(),
-        aslPlan: result.aslPlan,
-      };
+      if (isCompleteWordSign && settings.autoSpeakConfirmed && speechSupported) {
+        const spoken = formatSpokenSignText(token);
+        if (spoken) {
+          const completedWords = nextDraftPreview.trim().split(/\s+/).filter(Boolean).length;
+          spokenWordCountRef.current = Math.max(spokenWordCountRef.current + 1, completedWords);
+          lastSpokenWordOrDraftRef.current = nextDraftPreview.trim();
+          void speechController.speak(spoken, speechOptionsFromSettings(settings));
+        }
+      }
+    },
+    [draft, settings, speechSupported],
+  );
 
-      onAddMessages([assistantMsg]);
+  // Speak newly completed words in Recognised Sentence (e.g. after Space or 950ms pause while signing/editing)
+  useEffect(() => {
+    const trimmed = draft.trim();
+    if (!trimmed) {
+      spokenWordCountRef.current = 0;
+      lastSpokenWordOrDraftRef.current = '';
+      return;
+    }
+    if (!settings.autoSpeakConfirmed || !speechSupported) return;
 
-      if (result.aslPlan.glosses.length > 0) {
+    const words = trimmed.split(/\s+/).filter(Boolean);
+    if (draft.endsWith(' ') && words.length > spokenWordCountRef.current) {
+      const newestWord = words[words.length - 1];
+      spokenWordCountRef.current = words.length;
+      lastSpokenWordOrDraftRef.current = trimmed;
+      void speechController.speak(
+        formatSpokenSignText(newestWord),
+        speechOptionsFromSettings(settings),
+      );
+      return;
+    }
+
+    if (trimmed.length < 2 || words.length <= spokenWordCountRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      const newestWord = words[words.length - 1];
+      spokenWordCountRef.current = words.length;
+      lastSpokenWordOrDraftRef.current = trimmed;
+      void speechController.speak(
+        formatSpokenSignText(newestWord),
+        speechOptionsFromSettings(settings),
+      );
+    }, 950);
+    return () => window.clearTimeout(timer);
+  }, [draft, settings, speechSupported]);
+
+  const handleAssistantDone = useCallback(
+    (reply: string, aslPlan?: AslPlan) => {
+      setPreviewState(null);
+      if (aslPlan && aslPlan.glosses.length > 0) {
         setPlaybackRunId((id) => id + 1);
         setIsAvatarPlaying(true);
       } else {
         setIsAvatarPlaying(false);
       }
-    } finally {
-      setIsLoading(false);
-    }
-  };
+
+      if (settings.autoSpeakResponses && reply.trim()) {
+        void speechController.speak(reply, speechOptionsFromSettings(settings));
+      }
+    },
+    [settings],
+  );
+
+  const dispatchTurn = useCallback(
+    (text: string, inputMethod: InputMethod, tokens?: string[], conf?: number) => {
+      const trimmed = text.trim();
+      if (!trimmed || isStreaming) return;
+
+      if (
+        settings.autoSpeakConfirmed &&
+        inputMethod === 'sign' &&
+        speechSupported &&
+        lastSpokenWordOrDraftRef.current !== trimmed
+      ) {
+        lastSpokenWordOrDraftRef.current = trimmed;
+        speakText(formatSpokenSignText(trimmed), speechOptionsFromSettings(settings));
+      }
+
+      void sendMessage({
+        message: trimmed,
+        inputMethod,
+        responseLanguage: settings.responseLanguage,
+        plainEnglish: settings.plainEnglish,
+        recognizedTokens: tokens,
+        confidence: conf,
+        onAssistantDone: handleAssistantDone,
+      });
+    },
+    [handleAssistantDone, isStreaming, sendMessage, settings, speechSupported],
+  );
+
+  // Optional automatic submission after 2.6s pause when a signed sentence is ready
+  useEffect(() => {
+    if (!autoSendSigned || !draft.trim() || isStreaming) return;
+    const timer = window.setTimeout(() => {
+      const toSend = draft.trim();
+      const tokens = [...historyTokens];
+      setDraft('');
+      dispatchTurn(toSend, 'sign', tokens, livePrediction?.confidence);
+    }, 2600);
+    return () => window.clearTimeout(timer);
+  }, [autoSendSigned, dispatchTurn, draft, historyTokens, isStreaming, livePrediction?.confidence]);
 
   const handleSendDraft = () => {
     const text = draft.trim();
     if (!text) return;
+    const tokens = [...historyTokens];
     setDraft('');
-    void submitMessage(text, 'signed');
+    dispatchTurn(text, 'sign', tokens, livePrediction?.confidence);
   };
 
   const handleReplay = () => {
@@ -130,11 +229,14 @@ export function Chat({
     setIsAvatarPlaying(true);
   };
 
-  const outputModes: Array<{ id: OutputMode; label: string }> = [
-    { id: 'combined', label: 'Text + Sign' },
-    { id: 'text', label: 'Text Only' },
-    { id: 'sign', label: 'Sign Only' },
-  ];
+  const handlePreviewPlan = (plan: AslPlan, subtitle: string) => {
+    setPreviewState({ plan, subtitle });
+    setPlaybackRunId((id) => id + 1);
+    setIsAvatarPlaying(true);
+    if (settings.autoSpeakResponses && subtitle.trim()) {
+      void speechController.speak(subtitle, speechOptionsFromSettings(settings));
+    }
+  };
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
@@ -142,37 +244,11 @@ export function Chat({
         <div>
           <h1 className="text-xl font-bold">Communication Workspace</h1>
           <p className={`text-xs ${settings.highContrast ? 'text-slate-300' : 'text-slate-600'}`}>
-            Sign via webcam or type directly. Always review recognised drafts before sending.
+            Sign via camera, speak via microphone, or type — all sharing one SignAI Assistant conversation.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Response output mode"
-            className={`inline-flex rounded-xl border p-1 ${
-              settings.highContrast ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white'
-            }`}
-          >
-            {outputModes.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={settings.outputMode === opt.id}
-                onClick={() => onUpdateSettings({ outputMode: opt.id })}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                  settings.outputMode === opt.id
-                    ? 'bg-blue-600 text-white'
-                    : settings.highContrast
-                      ? 'text-slate-300 hover:bg-slate-800'
-                      : 'text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
           <button
             type="button"
             aria-pressed={settings.plainEnglish}
@@ -215,64 +291,121 @@ export function Chat({
             stream={cameraStream}
             status={cameraStatus}
             errorMessage={cameraError}
+            cameraDevices={cameraDevices}
+            selectedDeviceId={selectedDeviceId}
+            onSelectDevice={onSelectDevice}
             signMode={signMode}
-            onStart={onStartCamera}
+            onStart={() => {
+              primeSpeechEngine();
+              onStartCamera();
+            }}
             onStop={onStopCamera}
             onPredictionUpdate={setLivePrediction}
             onTokenCommitted={handleTokenCommitted}
             highContrast={settings.highContrast}
           />
 
+          <div className="flex items-center justify-between px-1 text-xs">
+            <label className="inline-flex items-center gap-2 font-medium">
+              <input
+                type="checkbox"
+                checked={autoSendSigned}
+                onChange={(e) => setAutoSendSigned(e.target.checked)}
+                className="h-4 w-4 accent-blue-600"
+              />
+              <span>Auto-send signed sentence after 2.6s pause</span>
+            </label>
+          </div>
+
           <RecognizedText
             draft={draft}
+            historyTokens={historyTokens}
             signMode={signMode}
             livePrediction={livePrediction}
+            autoSpeakWords={settings.autoSpeakConfirmed}
+            onToggleAutoSpeakWords={() =>
+              onUpdateSettings({ autoSpeakConfirmed: !settings.autoSpeakConfirmed })
+            }
+            voicePreset={settings.voicePreset}
+            onVoicePresetChange={(preset) => {
+              const cfg = VOICE_PRESETS[preset];
+              onUpdateSettings({
+                voicePreset: preset,
+                speechVolume: cfg.volume,
+                speechRate: cfg.rate,
+                speechPitch: cfg.pitch,
+              });
+            }}
+            speechVolume={settings.speechVolume}
+            onSpeechVolumeChange={(speechVolume) =>
+              onUpdateSettings({ voicePreset: 'custom', speechVolume })
+            }
+            speechRate={settings.speechRate}
+            onSpeechRateChange={(speechRate) =>
+              onUpdateSettings({ voicePreset: 'custom', speechRate })
+            }
             onChange={setDraft}
             onSend={handleSendDraft}
-            onClear={() => setDraft('')}
-            onSpeak={() => speakText(draft)}
+            onClear={() => {
+              setDraft('');
+              setHistoryTokens([]);
+              spokenWordCountRef.current = 0;
+              lastSpokenWordOrDraftRef.current = '';
+            }}
+            onSpeak={() =>
+              speakText(formatSpokenSignText(draft), speechOptionsFromSettings(settings))
+            }
+            onRepeatSpeech={() => repeatLastSpeech(speechOptionsFromSettings(settings))}
             speechSupported={speechSupported}
-            disabled={isLoading}
+            disabled={isStreaming}
             highContrast={settings.highContrast}
           />
         </div>
 
         <div className="space-y-4 lg:col-span-7">
           <SignAvatar
-            latestPlan={latestAssistantPlan}
+            latestPlan={activePlan}
+            latestSubtitle={activeSubtitle}
             outputMode={settings.outputMode}
             isPlaying={isAvatarPlaying}
             playbackRunId={playbackRunId}
             speed={settings.avatarSpeed}
+            customization={settings.avatarCustomization ?? DEFAULT_AVATAR_CUSTOMIZATION}
+            onCustomizationChange={(avatarCustomization) => onUpdateSettings({ avatarCustomization })}
             onTogglePlay={() => setIsAvatarPlaying((p) => !p)}
             onReplay={handleReplay}
+            onPreviewPlan={handlePreviewPlan}
             onPlaybackFinished={() => setIsAvatarPlaying(false)}
             onSpeedChange={(avatarSpeed) => onUpdateSettings({ avatarSpeed })}
             highContrast={settings.highContrast}
           />
 
-          <ChatWindow
+          <ChatInterface
+            aiConfig={aiConfig}
+            backendOnline={backendOnline}
+            aiEngine={aiEngine}
+            onChangeEngine={setAiEngine}
+            lastUsedModel={lastUsedModel}
+            onConfigureKey={configureOpenAiKey}
+            conversations={conversations}
+            activeConversationId={activeConversationId}
             messages={messages}
-            isLoading={isLoading}
-            outputMode={settings.outputMode}
-            onClearHistory={onClearHistory}
-            onSpeakMessage={(text) => speakText(text)}
-            speechSupported={speechSupported}
-            highContrast={settings.highContrast}
-            largeText={settings.textScale === 'large'}
+            streamingText={streamingText}
+            isStreaming={isStreaming}
+            error={error}
+            activeCommMode={commMode}
+            onChangeCommMode={setCommMode}
+            settings={settings}
+            onUpdateSettings={onUpdateSettings}
+            onSelectConversation={(id) => void selectConversation(id)}
+            onNewChat={() => void newChat(settings.responseLanguage)}
+            onClearChat={() => void clearCurrentChat()}
+            onDeleteConversation={(id) => void removeConversation(id)}
+            onSendText={(text) => dispatchTurn(text, 'text')}
+            onSendVoice={(transcript) => dispatchTurn(transcript, 'voice')}
+            onStopGenerating={() => void stopGenerating()}
+            onSignOnAvatar={handlePreviewPlan}
           />
-
-          <div
-            className={`rounded-2xl border p-3 ${
-              settings.highContrast ? 'border-slate-700 bg-slate-900' : 'border-slate-200 bg-white shadow-sm'
-            }`}
-          >
-            <MessageInput
-              onSend={(text) => void submitMessage(text, 'typed')}
-              disabled={isLoading}
-              highContrast={settings.highContrast}
-            />
-          </div>
         </div>
       </div>
     </main>

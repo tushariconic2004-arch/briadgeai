@@ -1,4 +1,5 @@
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
+import type { DetectedHandsLabel } from '../types/signai';
 
 export interface HandLandmarkPoint {
   x: number;
@@ -14,44 +15,43 @@ export interface DetectedHand {
 export interface HandTrackingFrame {
   timestampMs: number;
   hands: DetectedHand[];
+  leftHand: HandLandmarkPoint[] | null;
+  rightHand: HandLandmarkPoint[] | null;
+  handsLabel: DetectedHandsLabel;
 }
 
-const MODEL_ASSET_URL =
+const LOCAL_MODEL_ASSET_URL = '/models/hand_landmarker.task';
+const REMOTE_MODEL_ASSET_URL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
 let landmarkerPromise: Promise<HandLandmarker> | null = null;
 
-/**
- * Lazily initializes the MediaPipe HandLandmarker using local WASM assets in /mediapipe/wasm.
- */
+async function createWithDelegate(
+  vision: Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>,
+  modelAssetPath: string,
+  delegate: 'CPU' | 'GPU',
+): Promise<HandLandmarker> {
+  return HandLandmarker.createFromOptions(vision, {
+    baseOptions: { modelAssetPath, delegate },
+    runningMode: 'VIDEO',
+    numHands: 2,
+    minHandDetectionConfidence: 0.45,
+    minHandPresenceConfidence: 0.45,
+    minTrackingConfidence: 0.45,
+  });
+}
+
 export async function getHandLandmarker(): Promise<HandLandmarker> {
   if (!landmarkerPromise) {
     landmarkerPromise = (async () => {
       const vision = await FilesetResolver.forVisionTasks('/mediapipe/wasm');
+      const localCheck = await fetch(LOCAL_MODEL_ASSET_URL, { method: 'HEAD' }).catch(() => null);
+      const modelUrl = localCheck?.ok ? LOCAL_MODEL_ASSET_URL : REMOTE_MODEL_ASSET_URL;
+
       try {
-        return await HandLandmarker.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath: MODEL_ASSET_URL,
-            delegate: 'GPU',
-          },
-          runningMode: 'VIDEO',
-          numHands: 2,
-          minHandDetectionConfidence: 0.55,
-          minHandPresenceConfidence: 0.55,
-          minTrackingConfidence: 0.5,
-        });
+        return await createWithDelegate(vision, modelUrl, 'CPU');
       } catch {
-        return await HandLandmarker.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath: MODEL_ASSET_URL,
-            delegate: 'CPU',
-          },
-          runningMode: 'VIDEO',
-          numHands: 2,
-          minHandDetectionConfidence: 0.55,
-          minHandPresenceConfidence: 0.55,
-          minTrackingConfidence: 0.5,
-        });
+        return await createWithDelegate(vision, modelUrl, 'GPU');
       }
     })().catch((err) => {
       landmarkerPromise = null;
@@ -67,20 +67,30 @@ export function detectHandsInVideoFrame(
   timestampMs: number,
 ): HandTrackingFrame {
   const result = landmarker.detectForVideo(video, timestampMs);
+  let leftHand: HandLandmarkPoint[] | null = null;
+  let rightHand: HandLandmarkPoint[] | null = null;
+
   const hands: DetectedHand[] = (result.landmarks ?? []).map((landmarks, idx) => {
     const rawHandedness = result.handedness?.[idx]?.[0]?.categoryName;
-    const handedness: 'Left' | 'Right' = rawHandedness === 'Left' ? 'Left' : 'Right';
-    return {
-      landmarks: landmarks.map((pt) => ({ x: pt.x, y: pt.y, z: pt.z })),
-      handedness,
-    };
+    // Note: raw video is un-mirrored, while display is mirrored visually; invert camera label to match user's anatomical hand
+    const userHandedness: 'Left' | 'Right' = rawHandedness === 'Left' ? 'Right' : 'Left';
+    const pts = landmarks.map((pt) => ({ x: pt.x, y: pt.y, z: pt.z }));
+    if (userHandedness === 'Left' && !leftHand) {
+      leftHand = pts;
+    } else if (userHandedness === 'Right' && !rightHand) {
+      rightHand = pts;
+    }
+    return { landmarks: pts, handedness: userHandedness };
   });
 
-  return { timestampMs, hands };
+  const handsLabel: DetectedHandsLabel =
+    leftHand && rightHand ? 'Both' : leftHand ? 'Left' : rightHand ? 'Right' : 'None';
+
+  return { timestampMs, hands, leftHand, rightHand, handsLabel };
 }
 
 /**
- * Draws 21-point hand skeletons onto an overlay canvas (styled with -scale-x-100 to match video).
+ * Draws color-coded Left (cyan) and Right (violet) 21-point skeletons onto the mirrored canvas.
  */
 export function drawHandLandmarks(
   canvas: HTMLCanvasElement,
@@ -94,13 +104,13 @@ export function drawHandLandmarks(
 
   const connections = HandLandmarker.HAND_CONNECTIONS;
 
-  for (let hIdx = 0; hIdx < hands.length; hIdx++) {
-    const { landmarks } = hands[hIdx];
-    const strokeColor = hIdx === 0 ? '#38bdf8' : '#a78bfa';
-    const dotColor = hIdx === 0 ? '#22c55e' : '#f472b6';
+  for (const { landmarks, handedness } of hands) {
+    const isLeft = handedness === 'Left';
+    const strokeColor = isLeft ? '#06b6d4' : '#a855f7';
+    const dotColor = isLeft ? '#22c55e' : '#f472b6';
 
     ctx.strokeStyle = strokeColor;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3;
     for (const conn of connections) {
       const start = landmarks[conn.start];
       const end = landmarks[conn.end];
@@ -114,7 +124,7 @@ export function drawHandLandmarks(
     ctx.fillStyle = dotColor;
     for (const pt of landmarks) {
       ctx.beginPath();
-      ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 4, 0, Math.PI * 2);
+      ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 4.5, 0, Math.PI * 2);
       ctx.fill();
     }
   }

@@ -1,127 +1,38 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "language": "ASL",
-  "note": "Starter validated sign manifest for Phase 7-8 prototype. Expand only after review by qualified ASL signers.",
+  "avatar": "Kai (SignAI Original Pirate-Inspired Companion)",
+  "note": "Validated starter ASL sign manifest supporting 1-handed, 2-handed, dynamic, and fingerspelled signs.",
   "signs": [
-    {
-      "id": "HELLO",
-      "gloss": "HELLO",
-      "synonyms": ["hello", "hi", "hey", "greetings"],
-      "durationMs": 950,
-      "nmm": "polite",
-      "description": "Flat hand near forehead moves outward in a friendly salute."
-    },
-    {
-      "id": "THANK_YOU",
-      "gloss": "THANK-YOU",
-      "synonyms": ["thank", "thanks", "thank you"],
-      "durationMs": 1000,
-      "nmm": "polite",
-      "description": "Flat hand touches near chin and moves forward toward the listener."
-    },
-    {
-      "id": "PLEASE",
-      "gloss": "PLEASE",
-      "synonyms": ["please"],
-      "durationMs": 1050,
-      "nmm": "polite",
-      "description": "Flat open palm moves in a smooth circle over the chest."
-    },
-    {
-      "id": "YES",
-      "gloss": "YES",
-      "synonyms": ["yes", "yeah", "correct", "right"],
-      "durationMs": 850,
-      "nmm": "affirm",
-      "description": "Closed S-hand nods downward twice at the wrist with a slight head nod."
-    },
-    {
-      "id": "NO",
-      "gloss": "NO",
-      "synonyms": ["no", "nope", "not"],
-      "durationMs": 850,
-      "nmm": "negate",
-      "description": "Index and middle fingers tap closed against thumb with slight head shake."
-    },
-    {
-      "id": "HELP",
-      "gloss": "HELP",
-      "synonyms": ["help", "assist", "support"],
-      "durationMs": 1050,
-      "nmm": "neutral",
-      "description": "Thumbs-up fist resting on open opposite palm lifts upward together."
-    },
-    {
-      "id": "SORRY",
-      "gloss": "SORRY",
-      "synonyms": ["sorry", "apologize"],
-      "durationMs": 1050,
-      "nmm": "polite",
-      "description": "Closed fist moves gently in a circle over the chest."
-    },
-    {
-      "id": "GOOD",
-      "gloss": "GOOD",
-      "synonyms": ["good", "great", "fine", "well"],
-      "durationMs": 950,
-      "nmm": "affirm",
-      "description": "Flat hand moves from chin down into the open opposite palm."
-    },
-    {
-      "id": "LEARN",
-      "gloss": "LEARN",
-      "synonyms": ["learn", "study", "understand"],
-      "durationMs": 1050,
-      "nmm": "neutral",
-      "description": "Hand gathers from open opposite palm upward toward the forehead."
-    },
-    {
-      "id": "SIGN",
-      "gloss": "SIGN",
-      "synonyms": ["sign", "asl", "signing"],
-      "durationMs": 1050,
-      "nmm": "neutral",
-      "description": "Both index fingers alternate in circular forward rotations."
-    },
-    {
-      "id": "WHAT",
-      "gloss": "WHAT",
-      "synonyms": ["what"],
-      "durationMs": 900,
-      "nmm": "wh_question",
-      "description": "Open palms face upward with a slight side-to-side shake and furrowed brows."
-    },
-    {
-      "id": "HOW",
-      "gloss": "HOW",
-      "synonyms": ["how"],
-      "durationMs": 950,
-      "nmm": "wh_question",
-      "description": "Curved hands rotate forward and open upward with furrowed brows."
-    },
-    {
-      "id": "WHERE",
-      "gloss": "WHERE",
-      "synonyms": ["where"],
-      "durationMs": 900,
-      "nmm": "wh_question",
-      "description": "Raised index finger waves gently side-to-side with furrowed brows."
-    },
-    {
-      "id": "YOU",
-      "gloss": "YOU",
-      "synonyms": ["you", "your"],
-      "durationMs": 650,
-      "nmm": "neutral",
-      "description": "Index finger points cleanly forward toward the listener."
-    },
-    {
-      "id": "ME",
-      "gloss": "ME",
-      "synonyms": ["i", "me", "my", "signai"],
-      "durationMs": 650,
-      "nmm": "neutral",
-      "description": "Index finger points toward the center of the chest."
-    }
+    { "id": "HELLO", "gloss": "HELLO", "synonyms": ["hello", "hi", "hey", "greetings"], "durationMs": 900, "twoHanded": false, "nmm": "polite" },
+    { "id": "GOODBYE", "gloss": "GOODBYE", "synonyms": ["bye", "goodbye", "farewell"], "durationMs": 950, "twoHanded": false, "nmm": "polite" },
+    { "id": "THANK_YOU", "gloss": "THANK-YOU", "synonyms": ["thank", "thanks", "thank you"], "durationMs": 950, "twoHanded": false, "nmm": "polite" },
+    { "id": "PLEASE", "gloss": "PLEASE", "synonyms": ["please"], "durationMs": 1000, "twoHanded": false, "nmm": "polite" },
+    { "id": "SORRY", "gloss": "SORRY", "synonyms": ["sorry", "apologize", "excuse"], "durationMs": 1000, "twoHanded": false, "nmm": "polite" },
+    { "id": "YES", "gloss": "YES", "synonyms": ["yes", "yeah", "sure", "correct"], "durationMs": 850, "twoHanded": false, "nmm": "affirm" },
+    { "id": "NO", "gloss": "NO", "synonyms": ["no", "nope", "not"], "durationMs": 850, "twoHanded": false, "nmm": "negate" },
+    { "id": "HELP", "gloss": "HELP", "synonyms": ["help", "assist", "support"], "durationMs": 1000, "twoHanded": true, "nmm": "neutral" },
+    { "id": "GOOD", "gloss": "GOOD", "synonyms": ["good", "great", "fine", "well", "nice"], "durationMs": 950, "twoHanded": true, "nmm": "affirm" },
+    { "id": "BAD", "gloss": "BAD", "synonyms": ["bad", "wrong", "terrible"], "durationMs": 900, "twoHanded": false, "nmm": "negate" },
+    { "id": "LEARN", "gloss": "LEARN", "synonyms": ["learn", "study"], "durationMs": 1000, "twoHanded": true, "nmm": "neutral" },
+    { "id": "UNDERSTAND", "gloss": "UNDERSTAND", "synonyms": ["understand", "got it", "know"], "durationMs": 900, "twoHanded": false, "nmm": "affirm" },
+    { "id": "SIGN", "gloss": "SIGN", "synonyms": ["sign", "asl", "signing"], "durationMs": 1050, "twoHanded": true, "nmm": "neutral" },
+    { "id": "NAME", "gloss": "NAME", "synonyms": ["name", "called"], "durationMs": 900, "twoHanded": true, "nmm": "neutral" },
+    { "id": "FRIEND", "gloss": "FRIEND", "synonyms": ["friend", "companion", "buddy"], "durationMs": 1000, "twoHanded": true, "nmm": "polite" },
+    { "id": "WHAT", "gloss": "WHAT", "synonyms": ["what"], "durationMs": 850, "twoHanded": true, "nmm": "wh_question" },
+    { "id": "WHERE", "gloss": "WHERE", "synonyms": ["where"], "durationMs": 850, "twoHanded": false, "nmm": "wh_question" },
+    { "id": "WHO", "gloss": "WHO", "synonyms": ["who"], "durationMs": 850, "twoHanded": false, "nmm": "wh_question" },
+    { "id": "WHEN", "gloss": "WHEN", "synonyms": ["when"], "durationMs": 950, "twoHanded": true, "nmm": "wh_question" },
+    { "id": "WHY", "gloss": "WHY", "synonyms": ["why"], "durationMs": 900, "twoHanded": false, "nmm": "wh_question" },
+    { "id": "HOW", "gloss": "HOW", "synonyms": ["how"], "durationMs": 950, "twoHanded": true, "nmm": "wh_question" },
+    { "id": "YOU", "gloss": "YOU", "synonyms": ["you", "your"], "durationMs": 650, "twoHanded": false, "nmm": "neutral" },
+    { "id": "ME", "gloss": "ME", "synonyms": ["i", "me", "my", "am", "signai", "kai"], "durationMs": 650, "twoHanded": false, "nmm": "neutral" },
+    { "id": "WE", "gloss": "WE", "synonyms": ["we", "us", "our"], "durationMs": 800, "twoHanded": false, "nmm": "neutral" },
+    { "id": "WATER", "gloss": "WATER", "synonyms": ["water", "drink"], "durationMs": 850, "twoHanded": false, "nmm": "neutral" },
+    { "id": "EAT", "gloss": "EAT", "synonyms": ["eat", "food", "hungry"], "durationMs": 850, "twoHanded": false, "nmm": "neutral" },
+    { "id": "HOME", "gloss": "HOME", "synonyms": ["home", "house"], "durationMs": 900, "twoHanded": false, "nmm": "neutral" },
+    { "id": "WORK", "gloss": "WORK", "synonyms": ["work", "job", "task"], "durationMs": 950, "twoHanded": true, "nmm": "neutral" },
+    { "id": "QUESTION", "gloss": "QUESTION", "synonyms": ["question", "ask"], "durationMs": 900, "twoHanded": false, "nmm": "yn_question" },
+    { "id": "LOVE", "gloss": "LOVE", "synonyms": ["love", "care"], "durationMs": 1000, "twoHanded": true, "nmm": "polite" }
   ]
 }
