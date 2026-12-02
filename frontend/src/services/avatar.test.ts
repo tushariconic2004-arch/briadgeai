@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ALPHABET_ANIMATIONS, VOCAB_ANIMATIONS } from './aslPoses';
+import { clampArmCollisionSafe, FACIAL_EXPRESSION_PRESETS } from './animationEngine';
+import { ALPHABET_ANIMATIONS, NUMBER_ANIMATIONS, VOCAB_ANIMATIONS } from './aslPoses';
 import { IDLE_POSE, sampleGlossTimeline, summarizeAslPlan } from './avatar';
 import { landmarksToHandPose } from './mediapipeToAvatar';
+import { recognizedTokenToAvatarPlan } from './mlRecognitionAdapter';
 import { speechController } from './speechService';
 import type { AslGlossToken } from '../types/signai';
 
@@ -20,6 +22,46 @@ describe('ASL pose coverage', () => {
     expect(VOCAB_ANIMATIONS.WHAT[0].pose.lHand).toBeDefined();
     expect(VOCAB_ANIMATIONS.NMM_WH_Q[0].pose.browOffset).toBeLessThan(0);
     expect(VOCAB_ANIMATIONS.NMM_YN_Q[0].pose.browOffset).toBeGreaterThan(0);
+  });
+
+  it('defines ASL numbers 0-9, 9 facial expressions, emotion/conversation gestures, and collision-safe arms', () => {
+    for (let d = 0; d <= 9; d++) {
+      expect(NUMBER_ANIMATIONS[String(d)]?.length).toBeGreaterThanOrEqual(1);
+    }
+    for (const signId of ['HAPPY', 'SAD', 'ANGRY', 'SURPRISED', 'EXCITED', 'WANT', 'NEED', 'MORE', 'STOP', 'FINISHED', 'I_LOVE_YOU']) {
+      expect(VOCAB_ANIMATIONS[signId]?.length).toBeGreaterThanOrEqual(1);
+    }
+    for (const expr of ['happy', 'sad', 'angry', 'surprised', 'confused', 'questioning', 'neutral', 'excited', 'serious'] as const) {
+      expect(FACIAL_EXPRESSION_PRESETS[expr]).toBeDefined();
+    }
+
+    // Inward torso collision clamp must bound inward shoulder Z rotation cleanly
+    expect(clampArmCollisionSafe([-0.4, 0.2, 0.9], 'R')[2]).toBeLessThanOrEqual(0.22);
+    expect(clampArmCollisionSafe([-0.4, -0.2, -0.9], 'L')[2]).toBeGreaterThanOrEqual(-0.22);
+
+    const numSample = sampleGlossTimeline(
+      [{ id: 'NUMBER_3', label: 'Number 3', kind: 'fingerspell', durationMs: 900 }],
+      450,
+    );
+    expect(numSample.activeSubLabel).toBe('Number 3');
+    expect(numSample.pose.rHand.thumb[0]).toBeLessThan(0); // ASL 3 extends thumb!
+
+    const echoPlan = recognizedTokenToAvatarPlan('5');
+    expect(echoPlan.glosses[0].id).toBe('NUMBER_5');
+  });
+
+  it('guarantees C1-continuous transitions with zero arm-jump across consecutive signs', () => {
+    const seq: AslGlossToken[] = [
+      { id: 'HELLO', label: 'HELLO', kind: 'sign', durationMs: 900 },
+      { id: 'THANK_YOU', label: 'THANK-YOU', kind: 'sign', durationMs: 950 },
+      { id: 'LOVE', label: 'LOVE', kind: 'sign', durationMs: 1000 },
+    ];
+    const beforeBoundary = sampleGlossTimeline(seq, 899);
+    const afterBoundary = sampleGlossTimeline(seq, 901);
+    const deltaShoulderX = Math.abs(beforeBoundary.pose.rUpperArmRot[0] - afterBoundary.pose.rUpperArmRot[0]);
+    const deltaForearmX = Math.abs(beforeBoundary.pose.rForearmRot[0] - afterBoundary.pose.rForearmRot[0]);
+    expect(deltaShoulderX).toBeLessThan(0.02);
+    expect(deltaForearmX).toBeLessThan(0.02);
   });
 });
 

@@ -26,10 +26,15 @@ export interface AslGlossToken {
   label: string;
   kind: 'sign' | 'fingerspell' | 'nmm';
   durationMs: number;
+  handshape?: string;
+  movement?: string;
+  expression?: string;
 }
 
 export interface AslPlan {
   coverage: AslCoverage;
+  translation_meaning?: string;
+  asl_structure?: string;
   note?: string;
   glosses: AslGlossToken[];
 }

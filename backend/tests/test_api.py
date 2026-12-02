@@ -68,6 +68,34 @@ class BackendTests(unittest.TestCase):
         self.assertIn("asl_plan", body)
         self.assertGreater(len(body["asl_plan"]["glosses"]), 0)
 
+    def test_part12_asl_linguistic_checklist_cases(self) -> None:
+        # My name is Tushar -> ME NAME FS:TUSHAR
+        name_plan = build_asl_plan("My name is Tushar")
+        self.assertEqual([g["id"] for g in name_plan["glosses"]], ["ME", "NAME", "FS:TUSHAR"])
+        self.assertIn("Fingerspelling", name_plan["asl_structure"])
+
+        # I want water -> Topic-Object-Verb SOV reorder: ME WATER WANT
+        want_plan = build_asl_plan("I want water")
+        self.assertEqual([g["id"] for g in want_plan["glosses"]], ["ME", "WATER", "WANT"])
+
+        # I am happy -> drops English copula 'am': ME HAPPY
+        happy_plan = build_asl_plan("I am happy")
+        self.assertEqual([g["id"] for g in happy_plan["glosses"]], ["ME", "HAPPY"])
+
+        # How are you? -> WH-final YOU HOW + NMM_WH_Q
+        how_plan = build_asl_plan("How are you?")
+        self.assertEqual([g["id"] for g in how_plan["glosses"]], ["YOU", "HOW", "NMM_WH_Q"])
+
+        # I love you -> compound I_LOVE_YOU
+        ily_plan = build_asl_plan("I love you")
+        self.assertEqual([g["id"] for g in ily_plan["glosses"]], ["I_LOVE_YOU"])
+
+        # Educational phrases ("What is artificial intelligence?", "Explain machine learning")
+        ai_plan = build_asl_plan("What is artificial intelligence?")
+        self.assertIn("WHAT", [g["id"] for g in ai_plan["glosses"]])
+        ml_plan = build_asl_plan("Explain machine learning")
+        self.assertEqual([g["id"] for g in ml_plan["glosses"]], ["HOW", "LEARN"])
+
 
 if __name__ == "__main__":
     unittest.main()

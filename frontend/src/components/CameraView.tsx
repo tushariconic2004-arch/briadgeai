@@ -16,12 +16,10 @@ import {
   drawHandLandmarks,
   getHandLandmarker,
 } from '../services/handTracking';
-import { liveHandTrackingBridge } from '../services/mediapipeToAvatar';
 import { loadTrainedModels } from '../services/mlInference';
+import { MlRecognitionAdapter } from '../services/mlRecognitionAdapter';
 import {
   CONFIDENCE_THRESHOLD,
-  DraftAssembler,
-  TwoHandRecognitionPipeline,
   type RecognitionPrediction,
 } from '../services/recognition';
 import type { CameraStatus, DetectedHandsLabel, SignMode } from '../types/signai';
@@ -57,8 +55,7 @@ export function CameraView({
 }: CameraViewProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const assemblerRef = useRef(new DraftAssembler());
-  const pipelineRef = useRef(new TwoHandRecognitionPipeline());
+  const adapterRef = useRef(new MlRecognitionAdapter());
   const modeRef = useRef(signMode);
   const showOverlayRef = useRef(true);
   const recognitionPausedRef = useRef(false);
@@ -90,8 +87,7 @@ export function CameraView({
   }, []);
 
   useEffect(() => {
-    assemblerRef.current.reset();
-    pipelineRef.current.reset();
+    adapterRef.current.reset();
   }, [signMode]);
 
   useEffect(() => {
@@ -119,8 +115,7 @@ export function CameraView({
       setFps(0);
       setLivePrediction(null);
       onPredictionRef.current(null);
-      assemblerRef.current.reset();
-      pipelineRef.current.reset();
+      adapterRef.current.reset();
       if (canvasRef.current) {
         const ctx = canvasRef.current.getContext('2d');
         ctx?.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
@@ -161,7 +156,6 @@ export function CameraView({
 
               try {
                 const frame = detectHandsInVideoFrame(landmarker, videoEl, monotonicTs);
-                liveHandTrackingBridge.publishFrame(frame);
                 setHandsLabel(frame.handsLabel);
 
                 if (showOverlayRef.current) {
@@ -171,20 +165,17 @@ export function CameraView({
                   ctx?.clearRect(0, 0, canvasEl.width, canvasEl.height);
                 }
 
+                const adapted = adapterRef.current.processFrame(
+                  frame,
+                  modeRef.current,
+                  monotonicTs,
+                  recognitionPausedRef.current,
+                );
                 if (!recognitionPausedRef.current) {
-                  const prediction = pipelineRef.current.predict(
-                    frame.leftHand,
-                    frame.rightHand,
-                    modeRef.current,
-                    monotonicTs,
-                  );
-
-                  setLivePrediction(prediction);
-                  onPredictionRef.current(prediction);
-
-                  const committed = assemblerRef.current.push(prediction, monotonicTs);
-                  if (committed) {
-                    onCommitRef.current(committed, modeRef.current);
+                  setLivePrediction(adapted.prediction);
+                  onPredictionRef.current(adapted.prediction);
+                  if (adapted.committedToken) {
+                    onCommitRef.current(adapted.committedToken, modeRef.current);
                   }
                 }
 

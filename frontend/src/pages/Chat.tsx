@@ -7,6 +7,7 @@ import { DEFAULT_AVATAR_CUSTOMIZATION, SignAvatar } from '../components/SignAvat
 import { SignModeSelector } from '../components/SignModeSelector';
 import { useConversation } from '../hooks/useConversation';
 import type { CameraDeviceOption } from '../services/camera';
+import { recognizedTokenToAvatarPlan } from '../services/mlRecognitionAdapter';
 import type { RecognitionPrediction } from '../services/recognition';
 import { isSpeechSupported, repeatLastSpeech, speakText } from '../services/speech';
 import {
@@ -119,8 +120,19 @@ export function Chat({
           void speechController.speak(spoken, speechOptionsFromSettings(settings));
         }
       }
+
+      // Mirror committed sign gesture visually on the 3D avatar when not already streaming a reply
+      if (!isStreaming) {
+        const spokenHint = formatSpokenSignText(token) || token;
+        setPreviewState({
+          plan: recognizedTokenToAvatarPlan(token, spokenHint),
+          subtitle: `Recognized: ${spokenHint}`,
+        });
+        setPlaybackRunId((id) => id + 1);
+        setIsAvatarPlaying(true);
+      }
     },
-    [draft, settings, speechSupported],
+    [draft, isStreaming, settings, speechSupported],
   );
 
   // Speak newly completed words in Recognised Sentence (e.g. after Space or 950ms pause while signing/editing)

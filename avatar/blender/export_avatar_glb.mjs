@@ -102,6 +102,24 @@ function makeSweptLock(points, radiusStart, radiusEnd, material) {
   return new THREE.Mesh(geo, material);
 }
 
+function addMorphTarget(geometry, targetName, offsetFn) {
+  const basePos = geometry.attributes.position;
+  const arr = new Float32Array(basePos.count * 3);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < basePos.count; i++) {
+    v.fromBufferAttribute(basePos, i);
+    offsetFn(v);
+    arr[i * 3] = v.x;
+    arr[i * 3 + 1] = v.y;
+    arr[i * 3 + 2] = v.z;
+  }
+  geometry.morphAttributes.position = geometry.morphAttributes.position || [];
+  geometry.morphAttributes.position.push(new THREE.BufferAttribute(arr, 3));
+  geometry.userData = geometry.userData || {};
+  geometry.userData.targetNames = geometry.userData.targetNames || [];
+  geometry.userData.targetNames.push(targetName);
+}
+
 function createMaterials(gender) {
   const mat = (name, opts) => {
     const m = new THREE.MeshStandardMaterial(opts);
@@ -109,18 +127,18 @@ function createMaterials(gender) {
     return m;
   };
   return {
-    skin: mat('SkinMat', { color: 0xf7cbb0, roughness: 0.54 }),
-    skinShade: mat('SkinShadeMat', { color: 0xe6ad8c, roughness: 0.6 }),
-    blush: mat('BlushMat', { color: 0xf08c84, roughness: 0.62 }),
-    nail: mat('NailMat', { color: 0xfde2d2, roughness: 0.35 }),
-    hair: mat('HairMat', { color: gender === 'male' ? 0x2d1e18 : 0x352219, roughness: 0.42 }),
-    hairDark: mat('HairDarkMat', { color: 0x160f0d, roughness: 0.38 }),
-    hoodie: mat('HoodieMat', { color: gender === 'male' ? 0x181f2e : 0x1e2538, roughness: 0.68 }),
-    hoodieShade: mat('HoodieShadeMat', { color: 0x111724, roughness: 0.72 }),
-    hoodieInner: mat('HoodieInnerMat', { color: 0x26324a, roughness: 0.72 }),
-    pants: mat('PantsMat', { color: 0x121824, roughness: 0.74 }),
-    shoeMain: mat('ShoeMainMat', { color: 0xf1f5f9, roughness: 0.45 }),
-    shoeSole: mat('ShoeSoleMat', { color: 0x38bdf8, roughness: 0.35 }),
+    skin: mat('SkinMat', { color: 0xf7cbb0, roughness: 0.44 }),
+    skinShade: mat('SkinShadeMat', { color: 0xeeb99b, roughness: 0.48 }),
+    blush: mat('BlushMat', { color: 0xf29c94, roughness: 0.56 }),
+    nail: mat('NailMat', { color: 0xfde6d8, roughness: 0.32 }),
+    hair: mat('HairMat', { color: gender === 'male' ? 0x2a1d17 : 0x362219, roughness: 0.36 }),
+    hairDark: mat('HairDarkMat', { color: 0x17100e, roughness: 0.34 }),
+    hoodie: mat('HoodieMat', { color: gender === 'male' ? 0x263550 : 0x2f3b5c, roughness: 0.62 }),
+    hoodieShade: mat('HoodieShadeMat', { color: 0x1b273d, roughness: 0.66 }),
+    hoodieInner: mat('HoodieInnerMat', { color: 0x385075, roughness: 0.68 }),
+    pants: mat('PantsMat', { color: 0x182030, roughness: 0.7 }),
+    shoeMain: mat('ShoeMainMat', { color: 0xf1f5f9, roughness: 0.42 }),
+    shoeSole: mat('ShoeSoleMat', { color: 0x38bdf8, roughness: 0.32 }),
     accentGlow: mat('AccentGlowMat', {
       color: 0x38bdf8,
       emissive: 0x0ea5e9,
@@ -144,11 +162,11 @@ function buildHandRig(side, mats) {
   const hand = new THREE.Group();
   hand.name = `Hand_${side}`;
 
-  // Hoodie ribbed sleeve cuff at wrist
-  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.013, 10, 20), mats.hoodieShade);
-  cuff.rotation.x = Math.PI * 0.5;
-  cuff.position.set(0, 0.01, 0);
-  hand.add(cuff);
+  // Ribbed wrist transition at hand base
+  const wristBand = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), mats.skin);
+  wristBand.scale.set(1.05, 0.65, 0.78);
+  wristBand.position.set(0, -0.005, 0);
+  hand.add(wristBand);
 
   // Palm & thenar muscle
   const palm = new THREE.Mesh(makeRoundedPalmGeometry(), mats.skin);
@@ -265,14 +283,32 @@ function buildArmRig(side, gender, mats) {
   const elbowFold = new THREE.Mesh(new THREE.SphereGeometry(sleeveRadius * 0.82, 14, 12), mats.hoodieShade);
   forearm.add(elbowFold);
 
+  // Pushed-up sleeve + realistic human skin lower forearm for crisp wrist & hand readability
   const foreSleeve = new THREE.Mesh(
-    new THREE.CapsuleGeometry(sleeveRadius * 0.74, 0.2, 8, 16),
+    new THREE.CapsuleGeometry(sleeveRadius * 0.74, 0.08, 8, 16),
     mats.hoodie,
   );
-  foreSleeve.position.set(0, -0.135, 0);
+  foreSleeve.position.set(0, -0.06, 0);
   forearm.add(foreSleeve);
 
+  const foreCuff = new THREE.Mesh(
+    new THREE.TorusGeometry(sleeveRadius * 0.7, 0.012, 8, 18),
+    mats.hoodieShade,
+  );
+  foreCuff.rotation.x = Math.PI * 0.5;
+  foreCuff.position.set(0, -0.105, 0);
+  forearm.add(foreCuff);
+
+  const foreSkin = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.14, 8, 16), mats.skin);
+  foreSkin.position.set(0, -0.195, 0);
+  forearm.add(foreSkin);
+
+  const wristJoint = new THREE.Mesh(new THREE.SphereGeometry(0.033, 12, 10), mats.skinShade);
+  wristJoint.position.set(0, -0.272, 0);
+  forearm.add(wristJoint);
+
   const hand = buildHandRig(side, mats);
+  hand.scale.setScalar(1.06);
   hand.position.set(0, -0.28, 0);
   forearm.add(hand);
 
@@ -427,14 +463,14 @@ function buildCartoonHead(gender, mats) {
   head.add(headMesh);
 
   for (const s of [-1, 1]) {
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 14), mats.skin);
-    cheek.scale.set(1.08, 0.84, 0.7);
-    cheek.position.set(s * 0.08, 0.088, 0.124);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 14), mats.skin);
+    cheek.scale.set(1.06, 0.8, 0.55);
+    cheek.position.set(s * 0.072, 0.09, 0.114);
     head.add(cheek);
 
-    const blush = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 10), mats.blush);
-    blush.scale.set(1.25, 0.68, 0.3);
-    blush.position.set(s * 0.086, 0.094, 0.147);
+    const blush = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), mats.blush);
+    blush.scale.set(1.22, 0.55, 0.14);
+    blush.position.set(s * 0.082, 0.096, 0.142);
     head.add(blush);
 
     const ear = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 12), mats.skin);
@@ -444,9 +480,9 @@ function buildCartoonHead(gender, mats) {
   }
 
   // Soft anime/Disney sculpted nose
-  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.016, 14, 12), mats.skinShade);
-  noseTip.scale.set(1.05, 0.85, 0.9);
-  noseTip.position.set(0, 0.108, 0.174);
+  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.013, 14, 12), mats.skinShade);
+  noseTip.scale.set(1.0, 0.85, 0.85);
+  noseTip.position.set(0, 0.108, 0.169);
   head.add(noseTip);
 
   // Expressive warm cartoon eyes with dual specular highlights
@@ -516,13 +552,21 @@ function buildCartoonHead(gender, mats) {
       0.0034,
       mats.hair,
     );
+    addMorphTarget(brow.geometry, 'browRaise', (v) => {
+      v.y += 0.012;
+    });
+    addMorphTarget(brow.geometry, 'browFurrow', (v) => {
+      const innerWeight = Math.max(0, 1 - Math.abs(v.x - (s > 0 ? -0.025 : 0.025)) * 18);
+      v.y -= 0.011 * innerWeight + 0.004;
+    });
+    brow.updateMorphTargets();
     brow.name = `Brow_${side}`;
     brow.position.set(s * 0.065, 0.207, 0.159);
     brow.rotation.y = s * 0.17;
     head.add(brow);
   }
 
-  // Articulated lip-sync mouth group (`UpperLip`, `Jaw` -> `LowerLip`, cavity, teeth, tongue)
+  // Articulated lip-sync + morph blendshape mouth group (`UpperLip`, `Jaw` -> `LowerLip`, cavity, teeth, tongue)
   const mouthGroup = new THREE.Group();
   mouthGroup.name = 'MouthGroup';
   mouthGroup.position.set(0, 0.056, 0.154);
@@ -548,6 +592,16 @@ function buildCartoonHead(gender, mats) {
     0.0036,
     mats.lip,
   );
+  addMorphTarget(upperLip.geometry, 'mouthSmile', (v) => {
+    const corner = Math.min(1, Math.abs(v.x) / 0.032);
+    v.y += corner * 0.009;
+    v.x *= 1.12;
+  });
+  addMorphTarget(upperLip.geometry, 'mouthSad', (v) => {
+    const corner = Math.min(1, Math.abs(v.x) / 0.032);
+    v.y -= corner * 0.01;
+  });
+  upperLip.updateMorphTargets();
   upperLip.name = 'UpperLip';
   mouthGroup.add(upperLip);
 
@@ -570,6 +624,19 @@ function buildCartoonHead(gender, mats) {
     0.0035,
     mats.lip,
   );
+  addMorphTarget(lowerLip.geometry, 'mouthSmile', (v) => {
+    const corner = Math.min(1, Math.abs(v.x) / 0.026);
+    v.y += corner * 0.008;
+    v.x *= 1.1;
+  });
+  addMorphTarget(lowerLip.geometry, 'mouthSad', (v) => {
+    const corner = Math.min(1, Math.abs(v.x) / 0.026);
+    v.y -= corner * 0.009;
+  });
+  addMorphTarget(lowerLip.geometry, 'mouthOpen', (v) => {
+    v.y -= 0.018;
+  });
+  lowerLip.updateMorphTargets();
   lowerLip.name = 'LowerLip';
   jaw.add(lowerLip);
   mouthGroup.add(jaw);
@@ -626,11 +693,12 @@ export function buildSignAiAvatarScene(gender = 'male') {
   chest.position.set(0, 0.12, 0);
   spine1.add(chest);
 
-  // Cozy SignAI hoodie torso
+  // Cozy SignAI hoodie torso (extends smoothly down to overlap pelvis seam cleanly)
   const shoulderScale = gender === 'female' ? 0.96 : 1.08;
   const torsoProfile = [
-    new THREE.Vector2(0.152, -0.07),
-    new THREE.Vector2(0.165, 0.04),
+    new THREE.Vector2(0.158, -0.17),
+    new THREE.Vector2(0.16, -0.06),
+    new THREE.Vector2(0.168, 0.06),
     new THREE.Vector2(0.188 * shoulderScale, 0.22),
     new THREE.Vector2(0.18 * shoulderScale, 0.34),
     new THREE.Vector2(0.095, 0.385),
@@ -641,13 +709,13 @@ export function buildSignAiAvatarScene(gender = 'male') {
   chest.add(torso);
 
   // Ribbed hoodie hem band + front kangaroo pocket
-  const hemBand = new THREE.Mesh(new THREE.CylinderGeometry(0.162, 0.158, 0.055, 28), mats.hoodieShade);
+  const hemBand = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.162, 0.065, 28), mats.hoodieShade);
   hemBand.scale.set(1.06, 1.0, 0.85);
-  hemBand.position.set(0, -0.055, 0);
+  hemBand.position.set(0, -0.15, 0);
   chest.add(hemBand);
 
   const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.12, 0.04), mats.hoodieShade);
-  pocket.position.set(0, 0.035, 0.135);
+  pocket.position.set(0, -0.02, 0.135);
   chest.add(pocket);
 
   // Relaxed hood collar resting around back & neck
@@ -724,3 +792,4 @@ async function exportAvatar(gender, filename) {
 await exportAvatar('male', 'signai_avatar_male.glb');
 await exportAvatar('female', 'signai_avatar_female.glb');
 await exportAvatar('male', 'signai_avatar.glb');
+z
