@@ -7,6 +7,7 @@ import {
   type AvatarRigRefs,
   type FingerJointRefs,
 } from '../services/animationEngine';
+import { resolvePublicAsset } from '../services/assets';
 import { IDLE_POSE, sampleGlossTimeline, type FacialExpressionName } from '../services/avatar';
 import { liveHandTrackingBridge } from '../services/mediapipeToAvatar';
 import { speechController } from '../services/speechService';
@@ -14,8 +15,8 @@ import type { AslGlossToken, AvatarCustomization } from '../types/signai';
 import type { AvatarCameraPreset } from './AvatarControls';
 
 export const AVATAR_MODELS: Record<'male' | 'female', string> = {
-  male: '/models/signai_avatar_male.glb',
-  female: '/models/signai_avatar_female.glb',
+  male: resolvePublicAsset('models/signai_avatar_male.glb'),
+  female: resolvePublicAsset('models/signai_avatar_female.glb'),
 };
 
 const CAMERA_PRESETS: Record<

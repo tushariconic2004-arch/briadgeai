@@ -1,5 +1,8 @@
 # SignAI — AI-Powered Sign Language Communication & Knowledge Assistant
 
+> **Permanent Live Demo (GitHub Pages):** https://tushariconic2004-arch.github.io/briadgeai/  
+> **GitHub Repository:** https://github.com/tushariconic2004-arch/briadgeai
+
 > **Project vision:** Help people who are non-speaking or prefer sign language communicate with others and access information through a website that understands sign language, displays text, answers questions with AI, and presents its answers in sign language through an animated avatar.
 
 ---
@@ -408,3 +411,13 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 > **Note:** If PowerShell blocks `npm` or `Activate.ps1` due to execution policy, run `npm.cmd` instead of `npm`, or run `.\venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000`.
+
+---
+
+## 14. Permanent GitHub Pages Hosting
+
+SignAI includes an automated GitHub Actions workflow ([`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml)) that builds the standalone React + MediaPipe + Three.js + browser ML + Web Speech frontend (`--base=/briadgeai/`) on every push to `main`.
+
+- **Permanent URL:** `https://tushariconic2004-arch.github.io/briadgeai/`
+- **One-time repository setup (if not already active):** Open **GitHub Repository -> Settings -> Pages -> Build and deployment -> Source** and select **GitHub Actions**.
+- When hosted statically on GitHub Pages without a local backend running, SignAI automatically uses its **Browser Offline Mini** assistant so typed questions, webcam ASL recognition, 3D ASL avatar signing, and Web Speech voice output all work directly in the browser. For OpenAI Responses API & SQLite history, run the local `backend/` server alongside the app.

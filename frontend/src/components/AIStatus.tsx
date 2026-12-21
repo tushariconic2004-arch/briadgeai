@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { AlertCircle, Bot, CheckCircle2, Cpu, KeyRound, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Bot, CheckCircle2, Cpu, KeyRound, Plus, Sparkles, Trash2 } from 'lucide-react';
 import type { AiConfigStatus, AiEnginePreference } from '../types/signai';
 
 interface AIStatusProps {
@@ -67,9 +67,12 @@ export function AIStatus({
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-bold">SignAI Assistant</h2>
               {!backendOnline ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-600">
-                  <AlertCircle className="h-3 w-3" />
-                  Backend Offline
+                <span
+                  title="Running standalone in browser — start backend for OpenAI & saved DB history"
+                  className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-2 py-0.5 text-[11px] font-semibold text-cyan-600"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  Browser Offline Mini
                 </span>
               ) : aiEngine === 'local' || lastUsedModel === 'signai-mini-local' ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-2 py-0.5 text-[11px] font-semibold text-cyan-600">

@@ -1,3 +1,4 @@
+import { resolvePublicAsset } from './assets';
 import type { HandLandmarkPoint } from './handTracking';
 import {
   extractTwoHandSequenceFeatures,
@@ -215,11 +216,11 @@ export async function loadTrainedModels(forceReload = false): Promise<{
 
   cachedAlphabetModel = await loadJson<StaticMlpModel>([
     `${API_BASE_URL}/api/ml/models/export/alphabet`,
-    '/models/alphabet_model.json',
+    resolvePublicAsset('models/alphabet_model.json'),
   ]);
   cachedDynamicModel = await loadJson<DynamicGruModel>([
     `${API_BASE_URL}/api/ml/models/export/dynamic`,
-    '/models/dynamic_model.json',
+    resolvePublicAsset('models/dynamic_model.json'),
   ]);
 
   return { alphabet: cachedAlphabetModel, dynamic: cachedDynamicModel };

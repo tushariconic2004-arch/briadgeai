@@ -4,6 +4,8 @@ import { ALPHABET_ANIMATIONS, NUMBER_ANIMATIONS, VOCAB_ANIMATIONS } from './aslP
 import { IDLE_POSE, sampleGlossTimeline, summarizeAslPlan } from './avatar';
 import { landmarksToHandPose } from './mediapipeToAvatar';
 import { recognizedTokenToAvatarPlan } from './mlRecognitionAdapter';
+import { resolvePublicAsset } from './assets';
+import { generateBrowserStandaloneReply } from './localBrowserAssistant';
 import { speechController } from './speechService';
 import type { AslGlossToken } from '../types/signai';
 
@@ -127,5 +129,30 @@ describe('MediaPipe hand mirroring & speech lip-sync telemetry', () => {
     expect(lip.isSpeaking).toBe(false);
     expect(lip.openness).toBeGreaterThanOrEqual(0);
     expect(lip.openness).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('GitHub Pages asset path & standalone browser assistant', () => {
+  it('resolves public assets relative to Vite BASE_URL', () => {
+    const resolved = resolvePublicAsset('/models/signai_avatar_male.glb');
+    expect(resolved.endsWith('models/signai_avatar_male.glb')).toBe(true);
+  });
+
+  it('answers greetings and math expressions standalone without backend', async () => {
+    const calc = await generateBrowserStandaloneReply({
+      message: 'What is 12 * 5?',
+      history: [],
+      responseLanguage: 'English',
+      plainEnglish: true,
+    });
+    expect(calc.reply).toContain('60');
+
+    const hello = await generateBrowserStandaloneReply({
+      message: 'Hello',
+      history: [],
+      responseLanguage: 'English',
+      plainEnglish: false,
+    });
+    expect(hello.reply).toContain('SignAI');
   });
 });

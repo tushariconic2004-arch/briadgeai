@@ -1,4 +1,5 @@
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
+import { resolvePublicAsset } from './assets';
 import type { DetectedHandsLabel } from '../types/signai';
 
 export interface HandLandmarkPoint {
@@ -20,7 +21,7 @@ export interface HandTrackingFrame {
   handsLabel: DetectedHandsLabel;
 }
 
-const LOCAL_MODEL_ASSET_URL = '/models/hand_landmarker.task';
+const LOCAL_MODEL_ASSET_URL = resolvePublicAsset('models/hand_landmarker.task');
 const REMOTE_MODEL_ASSET_URL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
@@ -44,7 +45,7 @@ async function createWithDelegate(
 export async function getHandLandmarker(): Promise<HandLandmarker> {
   if (!landmarkerPromise) {
     landmarkerPromise = (async () => {
-      const vision = await FilesetResolver.forVisionTasks('/mediapipe/wasm');
+      const vision = await FilesetResolver.forVisionTasks(resolvePublicAsset('mediapipe/wasm'));
       const localCheck = await fetch(LOCAL_MODEL_ASSET_URL, { method: 'HEAD' }).catch(() => null);
       const modelUrl = localCheck?.ok ? LOCAL_MODEL_ASSET_URL : REMOTE_MODEL_ASSET_URL;
 

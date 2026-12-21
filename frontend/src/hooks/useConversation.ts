@@ -10,6 +10,7 @@ import {
   streamAiTurn,
   type BackendMessageRecord,
 } from '../services/aiService';
+import { generateBrowserStandaloneReply } from '../services/localBrowserAssistant';
 import type {
   AiConfigStatus,
   AiEnginePreference,
@@ -160,6 +161,43 @@ export function useConversation() {
       };
       setMessages((prev) => [...prev, optimisticUser]);
 
+      const runBrowserFallback = async () => {
+        const { reply, aslPlan } = await generateBrowserStandaloneReply({
+          message: trimmed,
+          history: messages,
+          responseLanguage: params.responseLanguage,
+          plainEnglish: params.plainEnglish,
+        });
+        const assistantMsg: ChatMessage = {
+          id: `browser-assistant-${Date.now()}`,
+          role: 'assistant',
+          text: reply,
+          inputSource: params.inputMethod,
+          responseLanguage: params.responseLanguage,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          aslPlan,
+        };
+        setBackendOnline(false);
+        setLastUsedModel('signai-mini-browser');
+        setStreamingText('');
+        setMessages((prev) => [...prev, assistantMsg]);
+        params.onAssistantDone?.(reply, aslPlan);
+      };
+
+      if (!backendOnline) {
+        try {
+          await runBrowserFallback();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Unable to generate standalone reply.');
+          setStreamingText('');
+        } finally {
+          setIsStreaming(false);
+          activeRequestIdRef.current = null;
+          abortRef.current = null;
+        }
+        return;
+      }
+
       const requestedModel =
         aiEngine === 'local'
           ? aiConfig?.local_model || 'signai-mini-local'
@@ -209,7 +247,17 @@ export function useConversation() {
         );
       } catch (err) {
         if ((err as Error)?.name !== 'AbortError') {
-          setError(err instanceof Error ? err.message : 'Unable to reach SignAI Assistant.');
+          const msg = err instanceof Error ? err.message : '';
+          const isUnreachable =
+            err instanceof TypeError ||
+            /failed to fetch|networkerror|load failed|unable to reach|404|502|503|econnrefused/i.test(
+              msg,
+            );
+          if (isUnreachable) {
+            await runBrowserFallback();
+          } else {
+            setError(msg || 'Unable to reach SignAI Assistant.');
+          }
         }
         setStreamingText('');
       } finally {
@@ -218,7 +266,16 @@ export function useConversation() {
         abortRef.current = null;
       }
     },
-    [activeConversationId, aiConfig?.local_model, aiConfig?.model, aiEngine, isStreaming, refreshConversations],
+    [
+      activeConversationId,
+      aiConfig?.local_model,
+      aiConfig?.model,
+      aiEngine,
+      backendOnline,
+      isStreaming,
+      messages,
+      refreshConversations,
+    ],
   );
 
   const configureOpenAiKey = useCallback(
